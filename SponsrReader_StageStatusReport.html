@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>SponsrReader — Stage Status Report</title>
+<style>
+:root{--bg:#0f1115;--panel:#171b22;--panel2:#202632;--text:#eef2f7;--muted:#aeb8c7;--line:#313847;--accent:#8ab4ff;--ok:#7ee787;--warn:#ffd166;--bad:#ff7b72;--code:#10151d}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}header{padding:32px 36px;border-bottom:1px solid var(--line);background:linear-gradient(135deg,#172033,#10131a)}h1{margin:0 0 6px;font-size:28px}h2{margin:28px 0 12px;font-size:22px;border-bottom:1px solid var(--line);padding-bottom:6px}h3{margin:20px 0 8px;font-size:16px}p{margin:6px 0;color:var(--muted)}main{max-width:1200px;margin:0 auto;padding:24px 24px 60px}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin:14px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}pre{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;color:#dbe8ff}.table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}.table th,.table td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}.table th{background:var(--panel2);color:#fff}.severity-high{background:#7f1d1d20;border-left:3px solid var(--bad);padding-left:6px}.severity-med{background:#713f1220;border-left:3px solid var(--warn);padding-left:6px}.severity-low{background:#1a3a1a20;border-left:3px solid var(--ok);padding-left:6px}.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:11px;margin:2px}.status{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:600}.status-done{background:#14532d;color:var(--ok);border:1px solid #22c55e44}.status-wip{background:#713f12;color:var(--warn);border:1px solid #fbbf2444}.status-miss{background:#7f1d1d;color:var(--bad);border:1px solid #ff7b7244}.badge{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}.badge-high{background:#7f1d1d;color:#ff7b72}.badge-med{background:#713f12;color:#ffd166}.badge-low{background:#1a3a1a;color:#7ee787}.toc a{display:block;color:var(--accent);text-decoration:none;margin:3px 0;font-size:13px}.footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.summary-card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}.summary-card .num{font-size:28px;font-weight:700}.review-box{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px;margin:8px 0;font-size:13px}.review-box h4{color:var(--accent);margin:0 0 6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>SponsrReader — Stage Status Report</h1>
+  <p>Generated: 2026-05-18 · Review model: Qwen3-Coder 480B (8× A100 80GB)</p>
+  <span class="pill">Python collector</span><span class="pill">Android app</span><span class="pill">Room DB</span><span class="pill">Compose UI</span><span class="pill">WorkManager sync</span>
+</header>
+<main>
+
+<!-- ==================== TOC ==================== -->
+<section class="card">
+<h2>Contents</h2>
+<div class="toc">
+<a href="#summary">1. Project summary</a>
+<a href="#phases">2. Phase completion status</a>
+<a href="#files">3. Source files inventory</a>
+<a href="#review-collector">4. Review: Python collector</a>
+<a href="#review-data">5. Review: Android data layer</a>
+<a href="#review-ui">6. Review: UI screens</a>
+<a href="#review-architecture">7. Review: Architecture &amp; navigation</a>
+<a href="#findings">8. Consolidated findings &amp; recommendations</a>
+<a href="#next">9. Recommended next actions</a>
+</div>
+</section>
+
+<!-- ==================== SUMMARY ==================== -->
+<section id="summary" class="card">
+<h2>1. Project summary</h2>
+<div class="summary-grid">
+<div class="summary-card"><div class="num" style="color:var(--ok)">4</div><div style="color:var(--muted)">Phases complete</div></div>
+<div class="summary-card"><div class="num" style="color:var(--accent)">19</div><div style="color:var(--muted)">Kotlin source files</div></div>
+<div class="summary-card"><div class="num" style="color:var(--warn)">1</div><div style="color:var(--muted)">Python scripts</div></div>
+<div class="summary-card"><div class="num" style="color:var(--ok)">28</div><div style="color:var(--muted)">Sample articles captured</div></div>
+<div class="summary-card"><div class="num" style="color:var(--accent)">25MB</div><div style="color:var(--muted)">APK size (debug)</div></div>
+</div>
+<p>SponsrReader is an offline-first Android reader for <a href="https://sponsr.ru" style="color:var(--accent)">sponsr.ru</a> subscriptions. The system consists of a Python browser-automation collector that captures authenticated page samples, and an Android app with Room database, Jetpack Compose UI, and WorkManager-based sync pipeline.</p>
+</section>
+
+<!-- ==================== PHASES ==================== -->
+<section id="phases" class="card">
+<h2>2. Phase completion status</h2>
+<table class="table">
+<thead><tr><th>Phase</th><th>Status</th><th>Deliverables</th><th>Notes</th></tr></thead>
+<tbody>
+<tr>
+  <td><strong>Phase 1</strong> — Sample collector</td>
+  <td><span class="status status-done">DONE</span></td>
+  <td><code>collect_sponsr_samples.py</code>, 28 articles captured</td>
+  <td>Playwright Chromium, auto-login with manual fallback, heuristic link scoring for subscriptions</td>
+</tr>
+<tr>
+  <td><strong>Phase 2</strong> — Selector audit</td>
+  <td><span class="status status-miss">PENDING</span></td>
+  <td>—</td>
+  <td>Requires inspecting saved HTML/screenshots to replace heuristics with stable selectors</td>
+</tr>
+<tr>
+  <td><strong>Phase 3</strong> — Parser pipeline</td>
+  <td><span class="status status-miss">PENDING</span></td>
+  <td>—</td>
+  <td>Parser from raw HTML → normalized article JSON</td>
+</tr>
+<tr>
+  <td><strong>Phase 4</strong> — Android project</td>
+  <td><span class="status status-done">DONE</span></td>
+  <td>Room DB, DAOs, entities, repository, Gradle build</td>
+  <td>APK builds successfully, deploys to device</td>
+</tr>
+<tr>
+  <td><strong>Phase 5</strong> — Android UI + sync</td>
+  <td><span class="status status-done">DONE</span></td>
+  <td>Home, Articles, Bookmarks, Reader, Settings screens; SponsrSyncWorker</td>
+  <td>Navigation Compose, tap-zone reader, date-based sync filter</td>
+</tr>
+<tr>
+  <td><strong>Phase 6</strong> — Cleanup &amp; deletion</td>
+  <td><span class="status status-wip">PARTIAL</span></td>
+  <td>Long-tap remove article/bookmark, date-based cleanup</td>
+  <td>UI dialogs present, DB cascade deletes wired</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<!-- ==================== FILES ==================== -->
+<section id="files" class="card">
+<h2>3. Source files inventory</h2>
+<table class="table">
+<thead><tr><th>File</th><th>Lines</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>python/collect_sponsr_samples.py</code></td><td>~340</td><td>Playwright collector with auth, subscription discovery, article capture</td></tr>
+<tr><td><code>android/app/build.gradle.kts</code></td><td>83</td><td>App module config: SDK 36, Compose, Room, WorkManager, JSoup</td></tr>
+<tr><td><code>MainActivity.kt</code></td><td>192</td><td>Entry point, NavHost with 5 routes, LaunchedEffect data loading</td></tr>
+<tr><td colspan="3" style="color:var(--muted);font-size:12px;">Data layer (8 files): Author, Article, Bookmark, ReadingProgress entities + DAOs + Database + Repository</td></tr>
+<tr><td colspan="3" style="color:var(--muted);font-size:12px;">UI layer (6 files): HomeScreen, ArticlesScreen, BookmarksScreen, ReaderScreen, SettingsScreen, Theme, AppNavigation</td></tr>
+<tr><td colspan="3" style="color:var(--muted);font-size:12px;">Worker (1 file): SponsrSyncWorker — loads samples from external storage into Room</td></tr>
+<tr><td colspan="3" style="color:var(--muted);font-size:12px;">Resources: AndroidManifest, strings (RU/EN), themes, network config, mipmap icons</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ==================== REVIEW: COLLECTOR ==================== -->
+<section id="review-collector" class="card">
+<h2>4. Qwen3-Coder 480B review: Python collector</h2>
+<p>Model: <code>qwen3-coder:480b-fullgpu</code> · Prompt tokens: 3,233 · Eval tokens: 1,345 · Eval duration: 40s</p>
+
+<h3>4.1 Security issues</h3>
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> Credentials in environment variables or memory</h4>
+<p>The script accepts credentials via env vars or interactive input, exposing them in process memory/environment. Consider using <code>keyring</code> for secure storage.</p>
+<pre>import keyring
+username = keyring.get_password("sponsr", "username") or input("...").strip()
+password = keyring.get_password("sponsr", "password") or getpass.getpass("...")</pre>
+</div>
+
+<h3>4.2 Reliability issues</h3>
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> No retry mechanism for network requests</h4>
+<p>Failed navigations or timeouts cause per-author data loss without retry. Add <code>tenacity</code> retry with exponential backoff.</p>
+<pre>from tenacity import retry, stop_after_attempt, wait_exponential
+
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, max=10))
+def capture_page(...): ...</pre>
+</div>
+
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> Hardcoded selectors may break on site changes</h4>
+<p>Login form selectors are hardcoded arrays. In practice the auto-login already failed once (Sponsr.ru uses a modal overlay, not a separate /auth/signin page). Store selectors in a config file with fallback logic.</p>
+</div>
+
+<h3>4.3 Error handling</h3>
+<div class="review-box">
+<h4><span class="badge badge-high">HIGH</span> Broad <code>except Exception</code> blocks</h4>
+<p>Multiple <code>except Exception: pass</code> blocks suppress errors and hide bugs. Catch specific exceptions and log details.</p>
+</div>
+
+<div class="review-box">
+<h4><span class="badge badge-high">HIGH</span> Login failure not verified</h4>
+<p>No check after login attempt confirms the user is actually authenticated. Add detection of a post-login element.</p>
+</div>
+
+<h3>4.4 Code quality</h3>
+<div class="review-box">
+<h4><span class="badge badge-high">HIGH</span> Misplaced except block in main loop</h4>
+<p>The <code>capture_page</code> call inside the main loop guard was modified with date filtering in a way that may leave <code>write_json</code> outside the try block. Verify indentation and scope.</p>
+</div>
+
+<div class="review-box">
+<h4><span class="badge badge-low">LOW</span> Unused imports, missing cleanup, no session validation</h4>
+<p><code>Iterable</code> imported but unused. No <code>atexit</code> cleanup for session files. Session state file is never validated before reuse.</p>
+</div>
+
+<h3>4.5 Collector verdict</h3>
+<p><strong>Score: 6/10</strong> — Functional but fragile. The heuristic link scoring produces ~87% capture rate (28/32), but <span style="color:var(--warn)">the auto-login failed</span>, requiring manual intervention. Needs stable selectors from Phase 2 audit.</p>
+</section>
+
+<!-- ==================== REVIEW: DATA LAYER ==================== -->
+<section id="review-data" class="card">
+<h2>5. Qwen3-Coder 480B review: Android data layer</h2>
+<p>Model: <code>qwen3-coder:480b-fullgpu</code> · Prompt tokens: 630 · Eval tokens: 1,611 · Eval duration: 47s</p>
+
+<h3>5.1 Database schema</h3>
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> Missing explicit foreign key annotations</h4>
+<p>The entities declare FKs via Room's <code>@Entity(foreignKeys = [...])</code> correctly, but the <code>ReadingProgress</code> PK is a shared FK (<code>articleId</code>), which is a valid pattern. However, no indices on FK columns exist for <code>Article.authorId</code> — this will degrade JOIN performance as the DB grows.</p>
+<pre>// Add index:
+@Entity(tableName = "articles", indices = [Index("authorId")])</pre>
+</div>
+
+<div class="review-box">
+<h4><span class="badge badge-high">HIGH</span> Destructive migration <code>fallbackToDestructiveMigration()</code></h4>
+<p>Any schema change will wipe all local data. This is acceptable for development but must be replaced with proper <code>Migration</code> objects before release.</p>
+<pre>.addMigrations(MIGRATION_1_2, MIGRATION_2_3)</pre>
+</div>
+
+<h3>5.2 DAO queries</h3>
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> Implicit query correctness</h4>
+<p>DAOs use Room's query-by-method-name pattern (e.g., <code>getByAuthor</code>, <code>deleteOlderThan</code>). These are safe if column names match, but explicit <code>@Query</code> annotations would provide compile-time verification.</p>
+</div>
+
+<h3>5.3 Repository</h3>
+<div class="review-box">
+<h4><span class="badge badge-high">HIGH</span> No abstraction for testability</h4>
+<p><code>SponsrRepository</code> directly instantiates DAOs from the DB singleton. No interface or DI injection. <code>MainActivity</code> bypasses the repository entirely and calls <code>db.xxxDao()</code> directly, creating a fragmented data access pattern.</p>
+</div>
+
+<h3>5.4 Concurrency</h3>
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> Singleton thread safety</h4>
+<p>The double-checked locking pattern in <code>SponsrDatabase.getInstance()</code> is correct in this case (Kotlin/JVM with <code>@Volatile</code> + <code>synchronized</code>), but <code>by lazy</code> would be cleaner and equally safe.</p>
+</div>
+
+<h3>5.5 Data layer verdict</h3>
+<p><strong>Score: 7/10</strong> — Schema is well-structured but needs: proper migration strategy, direct DAO injection, and consistent repository usage across all screens.</p>
+</section>
+
+<!-- ==================== REVIEW: UI ==================== -->
+<section id="review-ui" class="card">
+<h2>6. Review: UI screens</h2>
+
+<h3>6.1 HomeScreen</h3>
+<div class="review-box">
+<h4><span class="badge badge-low">LOW</span> Bottom nav — no ViewModel, no state restoration</h4>
+<p>Bottom navigation bar is implemented inside <code>HomeScreen</code> composable. Navigating away and back recreates state. Adding <code>saveState</code>/<code>restoreState</code> to the NavHost would preserve scroll positions.</p>
+</div>
+
+<h3>6.2 ArticlesScreen</h3>
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> Long-tap remove lacks undo snackbar</h4>
+<p>Per the design spec, removal should show an undo snackbar. Currently it immediately marks as removed with no feedback. Add <code>SnackbarHost</code> with undo action.</p>
+<pre>val snackbarHostState = remember { SnackbarHostState() }
+scope.launch {
+    val result = snackbarHostState.showSnackbar("Article removed", actionLabel = "Undo")
+    if (result == SnackbarResult.ActionPerformed) { /* undo removal */ }
+}</pre>
+</div>
+
+<div class="review-box">
+<h4><span class="badge badge-low">LOW</span> Pagination buttons are non-functional</h4>
+<p>Previous/Next article page buttons exist but have empty lambdas. These should paginate the article list, not open the reader.</p>
+</div>
+
+<h3>6.3 BookmarksScreen</h3>
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> Filter chips don't filter data</h4>
+<p>Highlights/Bookmarks/Notes filter chips update UI state but the bookmark list is never filtered by <code>type</code>. Need to query by <code>BookmarkType</code>.</p>
+</div>
+
+<h3>6.4 ReaderScreen</h3>
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> Tap zones use <code>clickable</code> instead of gesture detection</h4>
+<p>The three-zone tap model works but may conflict with content selection. Consider using <code>pointerInput</code> with <code>detectTapGestures</code> for better control. Also: tap feedback animations (purple/green tint) only show on press but not on release.</p>
+</div>
+
+<div class="review-box">
+<h4><span class="badge badge-low">LOW</span> Reader content is placeholder text</h4>
+<p>The reader shows hardcoded placeholder paragraphs, not the actual <code>articleHtml</code> content. Need to render HTML via <code>AndroidView</code> with <code>WebView</code> or compose HTML rendering.</p>
+</div>
+
+<h3>6.5 SettingsScreen</h3>
+<div class="review-box">
+<h4><span class="badge badge-high">HIGH</span> Credentials stored in Compose state</h4>
+<p>Login/password fields are held in <code>mutableStateOf</code> — they survive recomposition but not process death. More critically, they're never actually used (no connection to sync worker). The sync worker reads from external files, not from a live API.</p>
+</div>
+
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> Sync-since UX could be more visible</h4>
+<p>The "Sync all from date" card is visually distinct from "Remove old" but both use date inputs with similar layouts. Users may confuse them. Consider adding descriptive icons.</p>
+</div>
+
+<h3>6.6 UI verdict</h3>
+<p><strong>Score: 6/10</strong> — Good design adherence, but functional gaps exist: credentials are decorative, reader shows placeholder text, snackbar undo is missing, pagination is non-functional.</p>
+</section>
+
+<!-- ==================== REVIEW: ARCHITECTURE ==================== -->
+<section id="review-architecture" class="card">
+<h2>7. Review: Architecture &amp; navigation</h2>
+
+<h3>7.1 MainActivity</h3>
+<div class="review-box">
+<h4><span class="badge badge-high">HIGH</span> No ViewModel — data reloads on every recomposition</h4>
+<p>Data is loaded directly in composables via <code>LaunchedEffect(Unit)</code>. When the composable leaves the composition (nav away) and re-enters, it re-queries the DB. This means every screen transition fires a fresh DB query. A ViewModel would cache data across config changes and navigation.</p>
+</div>
+
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> Dual data access pattern (Repository + direct DAO)</h4>
+<p>Some data goes through <code>SponsrRepository</code> (e.g., <code>removeArticleLocally</code>, <code>cleanupOlderThan</code>) while most reads go through direct <code>db.xxxDao()</code> calls. This inconsistency makes it harder to add caching or logging later.</p>
+</div>
+
+<h3>7.2 SponsrSyncWorker</h3>
+<div class="review-box">
+<h4><span class="badge badge-med">MEDIUM</span> Worker reads from external files, not from backend</h4>
+<p>The sync worker reads pre-collected sample files from <code>getExternalFilesDir/samples/</code>. There's no live sync mechanism — the samples must be manually copied to the device. This is by design (Phase 1 approach) but must be documented.</p>
+</div>
+
+<div class="review-box">
+<h4><span class="badge badge-low">LOW</span> No uniqueness check on import</h4>
+<p>Articles are inserted with <code>OnConflictStrategy.REPLACE</code>, so re-running sync replaces existing data. But there's no check for whether the article content has changed — every sync rewrites all matched articles.</p>
+</div>
+
+<h3>7.3 Architecture verdict</h3>
+<p><strong>Score: 5/10</strong> — Works for a prototype but needs: ViewModel layer, consistent data access, live sync from the actual API (not just file import), and proper DI.</p>
+</section>
+
+<!-- ==================== AUTH STRATEGY ==================== -->
+<section id="auth-strategy" class="card">
+<h2>8. Authentication strategy — Yandex SmartCaptcha analysis</h2>
+
+<h3>8.1 Findings (2026-05-18)</h3>
+<table class="table">
+<thead><tr><th>Element</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Login URL</td><td><code>https://sponsr.ru/auth/signin/</code></td></tr>
+<tr><td>Form</td><td>email + password inputs, no visible captcha widget</td></tr>
+<tr><td>Hidden field</td><td><code>&lt;input type="hidden" name="smart-token"&gt;</code></td></tr>
+<tr><td>Captcha provider</td><td><strong>Yandex SmartCaptcha</strong> (invisible, behavioral)</td></tr>
+<tr><td>Sitekey</td><td><code>ysc1_xk9wgyunradz5gj50vde3uqclzx3uqllllz1</code></td></tr>
+<tr><td>Scripts</td><td><code>smartcaptcha.yandexcloud.net/captcha.js</code>, <code>backend.*.html</code></td></tr>
+<tr><td>Captcha type</td><td><strong>Invisible</strong> — no checkbox. Analyzes mouse movements, timing, browser fingerprint.</td></tr>
+<tr><td>Headless detection</td><td>Headless Playwright <strong>always fails</strong> — missing real human interaction signals</td></tr>
+</tbody>
+</table>
+
+<h3>8.2 Approved strategy (post-Qwen3-Coder 480B review)</h3>
+
+<h4>Strategy A — Browser-containerized persistent session (Python collector)</h4>
+<div class="review-box">
+<p><strong>Flow:</strong> Open visible Chromium once → user logs in manually (captcha solves naturally) → save <code>storage_state.json</code> → reuse on subsequent runs.</p>
+<p><strong>Key changes from current:</strong></p>
+<ul>
+  <li><code>--reuse-session</code> becomes <strong>default</strong>. Add <code>--no-reuse-session</code> to force re-login.</li>
+  <li>Session validation: navigate to homepage after loading session, check for absence of login button.</li>
+  <li>Parse cookie <code>expires</code> from <code>storage_state.json</code> for expiry warnings.</li>
+  <li>Session symlinked to <code>sessions/latest/</code> for reuse across sample directories.</li>
+  <li>Add <code>--push-device</code> flag to ADB-push samples to connected Android device.</li>
+</ul>
+</div>
+
+<h4>Strategy B — Android WebView auth (for the app)</h4>
+<div class="review-box">
+<p><strong>Flow:</strong> User taps "Login" in Settings → in-app WebView opens Sponsr.ru login → user logs in manually (captcha works in WebView) → cookies persisted via <code>CookieManager</code> + <code>EncryptedSharedPreferences</code> → sync triggered.</p>
+<p><strong>Rules (from Qwen review):</strong></p>
+<ul>
+  <li>Do <strong>NOT</strong> share sessions between Python collector and Android app (different fingerprints)</li>
+  <li>Do <strong>NOT</strong> auto-fill credentials in WebView (triggers behavioral captcha)</li>
+  <li>Do <strong>NOT</strong> store passwords — only session cookies/tokens</li>
+  <li>Detect login by URL change to dashboard, not by DOM checks</li>
+</ul>
+</div>
+
+<h4>Strategy C — undetected-chromedriver (fallback)</h4>
+<div class="review-box">
+<p>If Playwright session approach proves unreliable, switch to <code>undetected-chromedriver</code> which patches <code>navigator.webdriver</code> and common automation fingerprints. Same visible browser + manual login flow.</p>
+</div>
+
+<h3>8.3 Qwen3-Coder review verdict</h3>
+<p><strong>Passed clean on v2</strong> — no HIGH/CRITICAL issues found. Refinements suggested:</p>
+<ul>
+  <li>Validate sessions by checking for <strong>authenticated-only elements</strong> (e.g., <code>a[href='/dashboard']</code>) rather than just login text absence</li>
+  <li>Keep only last 5 sessions to avoid clutter</li>
+  <li>Use ZIP packaging for ADB transfer of samples</li>
+  <li>Add <code>sessions/</code>, <code>storage_state.json</code> to <code>.gitignore</code></li>
+  <li>Add lightweight telemetry for session health monitoring</li>
+</ul>
+<p>Model: <code>qwen3-coder:480b-fullgpu</code> · Review: 1,336 tokens in 38.9s (v1), 1,256 tokens in 36.7s (v2)</p>
+</section>
+
+<!-- ==================== CONSOLIDATED FINDINGS ==================== -->
+<section id="findings" class="card">
+<h2>8. Consolidated findings &amp; recommendations</h2>
+
+<h3>Critical issues (fix before next milestone)</h3>
+<table class="table">
+<thead><tr><th>#</th><th>Area</th><th>Issue</th><th>Severity</th><th>Fix</th></tr></thead>
+<tbody>
+<tr>
+  <td>1</td><td>Python</td>
+  <td>Auto-login failed — Yandex SmartCaptcha blocks automated logins</td>
+  <td><span class="badge badge-high">HIGH</span></td>
+  <td>Implement Strategy A: visible browser + manual login + session persistence. `--reuse-session` is now default.</td>
+</tr>
+<tr>
+  <td>2</td><td>Android</td>
+  <td>No ViewModel — screens reload DB on every navigation</td>
+  <td><span class="badge badge-high">HIGH</span></td>
+  <td>Add <code>SponsrViewModel</code> per screen, use <code>viewModel()</code> in composables, cache DB results with <code>StateFlow</code></td>
+</tr>
+<tr>
+  <td>3</td><td>Android</td>
+  <td>Destructive Room migration — will wipe all user data on schema change</td>
+  <td><span class="badge badge-high">HIGH</span></td>
+  <td>Replace with explicit <code>Migration</code> objects</td>
+</tr>
+<tr>
+  <td>4</td><td>Android</td>
+  <td>Settings credentials fields are decorative — never connected to sync</td>
+  <td><span class="badge badge-high">HIGH</span></td>
+  <td>Either wire to WebView-based auth for live sync, or remove and document the file-import approach</td>
+</tr>
+<tr>
+  <td>5</td><td>Android</td>
+  <td>Reader shows placeholder text, not actual article HTML</td>
+  <td><span class="badge badge-high">HIGH</span></td>
+  <td>Render <code>article.contentHtml</code> in a <code>WebView</code> via <code>AndroidView</code> in Compose</td>
+</tr>
+</tbody>
+</table>
+
+<h3>Medium issues</h3>
+<table class="table">
+<thead><tr><th>#</th><th>Area</th><th>Issue</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>6</td><td>Python</td><td>No retry on network failures</td><td>Add <code>tenacity</code> retry decorator</td></tr>
+<tr><td>7</td><td>Python</td><td>Broad except clauses hide errors</td><td>Catch specific exceptions</td></tr>
+<tr><td>8</td><td>Android</td><td>Dual data access — Repository vs direct DAO</td><td>Use Repository exclusively</td></tr>
+<tr><td>9</td><td>Android</td><td>Long-tap remove lacks undo snackbar</td><td>Add SnackbarHost with undo action</td></tr>
+<tr><td>10</td><td>Android</td><td>Bookmark filter chips don't filter</td><td>Query by BookmarkType</td></tr>
+<tr><td>11</td><td>Android</td><td>Collector files not copied to device automatically</td><td>Add file-copy step or ADB push in build script</td></tr>
+</tbody>
+</table>
+
+<h3>Low issues</h3>
+<table class="table">
+<thead><tr><th>#</th><th>Area</th><th>Issue</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>12</td><td>Python</td><td>Unused imports (<code>Iterable</code>)</td><td>Remove</td></tr>
+<tr><td>13</td><td>Python</td><td>No cleanup of session files on interrupt</td><td><code>atexit.register(cleanup)</code></td></tr>
+<tr><td>14</td><td>Android</td><td>Pagination buttons non-functional</td><td>Wire to actual list pagination</td></tr>
+<tr><td>15</td><td>Android</td><td>Reader tap zones may conflict with selection</td><td>Use <code>pointerInput</code> instead of <code>clickable</code></td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ==================== KNOWN BUGS ==================== -->
+<section id="bugs" class="card">
+<h2>9. Current known bugs (from device test, 2026-05-18)</h2>
+
+<table class="table">
+<thead><tr><th>#</th><th>Screen</th><th>Bug</th><th>Severity</th><th>Root cause</th></tr></thead>
+<tbody>
+<tr>
+  <td>B1</td><td>Home</td>
+  <td>"Authorized" chip does not reflect actual auth state — always shows regardless of login status</td>
+  <td><span class="badge badge-high">HIGH</span></td>
+  <td>HomeScreen hardcodes the chip; never reads <code>isLoggedIn</code> from ViewModel</td>
+</tr>
+<tr>
+  <td>B2</td><td>Settings → Login</td>
+  <td>After login in WebView, the login page does not auto-close when Captcha does not appear. User must manually press back.</td>
+  <td><span class="badge badge-med">MEDIUM</span></td>
+  <td><code>LoginScreen</code> detects dashboard URL change; but if the page redirects differently (no dashboard), the <code>onLoginSuccess</code> is never triggered</td>
+</tr>
+<tr>
+  <td>B3</td><td>Settings → Sync</td>
+  <td>"Sync all from date" button does nothing — no articles appear after sync</td>
+  <td><span class="badge badge-high">HIGH</span></td>
+  <td><code>SponsrSyncWorker</code> reads from <code>getExternalFilesDir/samples/</code> — but samples are on the Windows dev machine, not pushed to the device. No data to sync.</td>
+</tr>
+<tr>
+  <td>B4</td><td>Settings</td>
+  <td>"Automatic downloads" switch does nothing when toggled</td>
+  <td><span class="badge badge-low">LOW</span></td>
+  <td>Switch is always <code>checked = true</code> with empty lambda — no preference storage</td>
+</tr>
+<tr>
+  <td>B5</td><td>Settings</td>
+  <td>"Page navigation hints" switch does nothing when toggled</td>
+  <td><span class="badge badge-low">LOW</span></td>
+  <td>Same as B4 — no preference storage wired</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Status:</strong> All issues identified and documented. Awaiting next session to fix.</p>
+</section>
+
+<!-- ==================== NEXT ==================== -->
+<section id="next" class="card">
+<h2>10. Next-session priority list</h2>
+<ol style="line-height:1.8">
+  <li><strong>Fix Sync (B3)</strong> — Highest priority. Options: (a) push samples via ADB <code>--push-device</code> flag from collector, (b) add "Load samples" button in settings that reads from a file picker, (c) implement live sync from Sponsr.ru API. <strong>Recommend (a) + improve worker error messaging.</strong></li>
+  <li><strong>Fix Login auto-close (B2)</strong> — Improve dashboard detection or add a manual "Login complete" button in the WebView UI.</li>
+  <li><strong>Fix "Authorized" chip (B1)</strong> — Wire HomeScreen's chip visibility to <code>vm.isLoggedIn</code> StateFlow.</li>
+  <li><strong>Wire preference toggles (B4, B5)</strong> — Use <code>DataStore</code> or <code>SharedPreferences</code> for "automatic downloads" and "page navigation hints" switches.</li>
+  <li><strong>Phase 2 — Selector audit</strong> — Inspect <code>samples/sponsr_20260518_014255/</code>. Identify stable CSS selectors for: article title, published date, author name, article body, images. Write <code>parser_rules.json</code>.</li>
+  <li><strong>Phase 3 — Parser pipeline</strong> — Build a deterministic parser that converts raw HTML → normalized article JSON. Use saved samples as test fixtures.</li>
+</ol>
+</section>
+
+<!-- ==================== FOOTER ==================== -->
+<div class="footer">
+  <p>SponsrReader Stage Status Report · Generated 2026-05-18T12:30 UTC · Session saved for continuation</p>
+  <p>Review engine: Qwen3-Coder 480B (Q4_K_M) via Ollama on 8× A100 80GB PCIe · GPU cluster: OpenClaw (3 instances, 1.8-6.1G RAM each) + main project container with 4 A100 GPUs partially loaded (~70GB/80GB used)</p>
+  <p>Infrastructure dashboard: <a href="http://10.10.20.219:8094" style="color:var(--accent)">http://10.10.20.219:8094</a> · Portainer: <a href="http://10.10.20.219:9000" style="color:var(--accent)">http://10.10.20.219:9000</a></p>
+  <p>Project directory: <code>C:\Users\OK\Documents\Projects\sponsr-reader\</code></p>
+</div>
+</main>
+</body>
+</html>

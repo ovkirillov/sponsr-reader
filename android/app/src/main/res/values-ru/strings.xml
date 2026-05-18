@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SponsrReader</string>
+    <string name="home_title">SponsrReader</string>
+    <string name="articles_title">Статьи</string>
+    <string name="bookmarks_title">Закладки</string>
+    <string name="settings_title">Настройки</string>
+    <string name="reader_title">Читалка</string>
+    <string name="all_authors">Все авторы</string>
+    <string name="unread">Непрочитанное</string>
+    <string name="recently_updated">Недавние</string>
+    <string name="no_articles">Пока нет статей</string>
+    <string name="sync_now">Синхр.</string>
+    <string name="remove_local">Удалить локальную копию</string>
+    <string name="keep_bookmarks">Закладки сохранить</string>
+    <string name="remove_bookmark">Удалить закладку</string>
+    <string name="confirm_delete">Подтвердите удаление</string>
+    <string name="cancel">Отмена</string>
+    <string name="search_hint">Поиск текста, автора, даты…</string>
+    <string name="prev_page">Предыдущая страница</string>
+    <string name="next_page">Следующая страница</string>
+    <string name="language">Язык интерфейса</string>
+    <string name="display_profile">Профиль дисплея</string>
+    <string name="auto_download">Автозагрузка</string>
+    <string name="page_hints">Подсказки навигации</string>
+    <string name="cleanup_old">Удалить старые статьи и закладки</string>
+    <string name="cleanup_desc">Выберите дату. После подтверждения старые локальные статьи, закладки и заметки будут удалены с устройства.</string>
+    <string name="confirm">Подтвердить</string>
+    <string name="stored_articles">статей</string>
+    <string name="bookmarks_count">закладок</string>
+    <string name="recently_read">Недавние</string>
+    <string name="subscription_updates">Обновления подписок</string>
+    <string name="local">ЛОКАЛЬНО</string>
+    <string name="removed">УДАЛЕНО</string>
+    <string name="orphan">СИРОТА</string>
+    <string name="mark">МЕТКА</string>
+    <string name="note">ЗАМЕТКА</string>
+    <string name="highlights">Выделения</string>
+    <string name="bookmarks_tab">Закладки</string>
+    <string name="notes">Заметки</string>
+    <string name="table_of_contents">Содержание</string>
+    <string name="text_settings">Текст</string>
+    <string name="refresh">Обновить</string>
+    <string name="home">Главная</string>
+    <string name="new_articles">%1$d новых статей от %2$d авторов загружено</string>
+</resources>

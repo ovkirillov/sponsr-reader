@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Android build
+android/app/build/
+android/.gradle/
+android/local.properties
+
+# Sample data (private authenticated content)
+samples/
+sessions/
+
+# Qwen review outputs
+reviews/
+
+# Browser session state (contains auth cookies)
+**/storage_state.json
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+Thumbs.db
+.DS_Store

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SponsrReader App Design — Orientation Update</title>
+  <style>
+    :root{
+      --bg:#f4f1ea;--paper:#fffdf7;--ink:#242119;--muted:#71695b;--line:#ded5c7;
+      --accent:#7257d8;--accent2:#277a54;--danger:#b83232;--warn:#aa6b14;--soft:#f1eadf;
+      --shadow:0 18px 50px rgba(34,26,18,.16);--radius:28px;--phone-w:390px;
+      font-family:Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    *{box-sizing:border-box} body{margin:0;background:radial-gradient(circle at top left,#eee8dd,var(--bg));color:var(--ink);line-height:1.42}
+    header.hero,.section{max-width:1180px;margin:0 auto;padding:0 28px}.hero{padding-top:58px;padding-bottom:28px}.eyebrow{color:var(--accent);font-weight:850;text-transform:uppercase;letter-spacing:.11em;font-size:12px}.hero h1{font-size:clamp(34px,6vw,70px);line-height:.96;letter-spacing:-.055em;margin:10px 0 14px;max-width:940px}.hero p{max-width:900px;font-size:19px;color:var(--muted);margin:0}.section{margin-bottom:58px}.section-title{display:flex;justify-content:space-between;align-items:end;gap:24px;margin:36px 0 20px}.section-title h2{font-size:30px;letter-spacing:-.035em;margin:0}.note{color:var(--muted);max-width:620px;font-size:15px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:28px;align-items:start}
+    .phone{width:min(100%,var(--phone-w));min-height:780px;margin:0 auto;border:10px solid #1f1d19;border-radius:44px;background:var(--paper);box-shadow:var(--shadow);overflow:hidden;position:relative}.screen{min-height:760px;display:flex;flex-direction:column;background:linear-gradient(#fffdf8,#f7f1e7);position:relative}.status{height:30px;padding:8px 20px 0;display:flex;justify-content:space-between;font-size:11px;font-weight:800}.topbar{height:58px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(222,213,199,.65)}.brand{font-size:23px;font-weight:860;letter-spacing:-.04em}.icon{width:38px;height:38px;border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.58);font-weight:850}.content{padding:18px;flex:1}.pill-row{display:flex;gap:8px;flex-wrap:wrap}.pill{padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:#fffaf0;font-size:12px;font-weight:780;color:var(--muted)}.pill.active{background:rgba(114,87,216,.13);border-color:rgba(114,87,216,.45);color:var(--accent)}.summary{background:var(--soft);border:1px solid var(--line);border-radius:22px;padding:15px;margin:14px 0}.summary h3,.card h3,.article h3{margin:0 0 7px;font-size:16px;letter-spacing:-.02em}.meta{color:var(--muted);font-size:12px}.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.stat{background:#fffaf0;border:1px solid var(--line);border-radius:18px;padding:12px}.stat b{display:block;font-size:22px;letter-spacing:-.04em}.list{border:1px solid var(--line);border-radius:22px;overflow:hidden;background:rgba(255,253,247,.72)}.article{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:14px;border-bottom:1px solid var(--line);position:relative}.article:last-child{border-bottom:0}.badge{font-size:10px;font-weight:850;border-radius:999px;padding:5px 7px;background:#ece4f8;color:var(--accent);white-space:nowrap}.badge.local{background:#e3f4ea;color:var(--accent2)}.badge.removed{background:#f7e0e0;color:var(--danger)}.search{height:42px;border:1px solid var(--line);border-radius:16px;background:#fffaf0;padding:0 14px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;font-size:13px;margin-bottom:12px}.pager{display:flex;justify-content:space-between;align-items:center;margin:12px 0 0;font-size:12px;color:var(--muted)}.reader-body{font-family:Georgia,serif;font-size:18px;line-height:1.62;padding:6px 22px 100px}.reader-body h2{font-family:Inter,sans-serif;font-size:25px;line-height:1.05;letter-spacing:-.04em}.reader-body mark{background:rgba(255,216,96,.55);border-radius:3px}.tap-zone{position:absolute;z-index:8;background:transparent;border:0;padding:0}.tap-left,.tap-right{top:88px;bottom:68px;width:26%;cursor:pointer}.tap-left{left:0}.tap-right{right:0}.tap-bottom{left:28%;right:28%;bottom:0;height:86px;cursor:pointer}.tap-hint{position:absolute;z-index:12;background:rgba(36,33,25,.88);color:#fffdf7;border-radius:18px;padding:10px 12px;font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.22);opacity:.92}.hint-left{left:14px;top:44%}.hint-right{right:14px;top:44%}.hint-bottom{left:50%;transform:translateX(-50%);bottom:18px;white-space:nowrap}.overlay-menu{position:absolute;left:14px;right:14px;bottom:14px;z-index:15;background:rgba(255,253,247,.96);border:1px solid var(--line);border-radius:24px;box-shadow:0 16px 44px rgba(34,26,18,.22);padding:10px;display:flex;justify-content:space-around;gap:6px}.overlay-menu .nav-action{flex:1;text-align:center;border:1px solid var(--line);border-radius:16px;padding:10px 4px;background:#fffaf0;font-size:11px;font-weight:790}.nav-action span{display:block;font-size:18px}.longpress{position:absolute;right:10px;top:10px;background:rgba(184,50,50,.94);color:white;border-radius:14px;padding:9px 10px;font-size:11px;font-weight:850;box-shadow:0 8px 18px rgba(184,50,50,.25)}.setting-row{display:flex;justify-content:space-between;gap:14px;padding:15px 0;border-bottom:1px solid var(--line);align-items:center}.setting-row:last-child{border-bottom:0}.toggle{width:48px;height:28px;border-radius:999px;background:var(--accent);position:relative}.toggle:after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:white;right:3px;top:3px}.seg{display:flex;border:1px solid var(--line);border-radius:16px;overflow:hidden}.seg button{border:0;padding:10px 14px;background:#fffaf0;color:var(--muted);font-weight:850}.seg button.active{background:rgba(114,87,216,.14);color:var(--accent)}.danger-card{border:1px solid rgba(184,50,50,.35);background:#fff3f1;border-radius:22px;padding:14px;margin-top:14px}.datepick{display:flex;gap:8px;align-items:center;margin-top:11px}.datebox{flex:1;border:1px solid var(--line);border-radius:14px;padding:10px;background:#fffaf0;color:var(--muted);font-size:12px}.danger-btn{border:0;border-radius:14px;padding:10px;background:var(--danger);color:white;font-weight:850}.spec{background:#fffdf7;border:1px solid var(--line);border-radius:24px;padding:20px;box-shadow:0 12px 30px rgba(34,26,18,.08)}.spec h3{margin-top:0}.spec ul{padding-left:20px;color:var(--muted)}.eink{filter:saturate(.72) contrast(.98)}
+
+    .reader-full .tap-left,.reader-full .tap-right,.reader-full .tap-bottom{display:none}
+    .reader-zone{position:absolute;left:0;right:0;background:transparent;border:0;padding:0;z-index:9;cursor:pointer}
+    .reader-zone-prev{top:88px;height:28%}
+    .reader-zone-next{top:calc(88px + 28%);bottom:86px}
+    .reader-zone-menu{bottom:0;height:86px}
+    .hint-top{left:50%;transform:translateX(-50%);top:104px;white-space:nowrap}
+    .hint-middle{left:50%;transform:translateX(-50%);top:52%;white-space:nowrap}
+    .zone-map{position:absolute;left:0;right:0;top:88px;bottom:0;z-index:7;pointer-events:none;font-size:11px;font-weight:850;color:rgba(36,33,25,.64);text-transform:uppercase;letter-spacing:.08em}
+    .zone-map div{display:grid;place-items:center;border-top:1px dashed rgba(114,87,216,.28);background:rgba(114,87,216,.055)}
+    .zone-map .prev{height:28%}.zone-map .next{height:calc(100% - 28% - 86px)}.zone-map .menu{height:86px;background:rgba(39,122,84,.06)}
+    .landscape-device{grid-column:1/-1;width:min(100%,900px);min-height:430px;border-radius:38px}.landscape-device .screen{min-height:410px}.landscape-device .content{padding:16px 28px}.landscape-device .reader-body{font-size:17px;line-height:1.5;columns:2;column-gap:42px;padding:4px 34px 92px}.landscape-device .reader-body h2,.landscape-device .reader-body .meta{break-after:avoid;column-span:all}.landscape-device .reader-zone-prev{top:88px;height:24%}.landscape-device .reader-zone-next{top:calc(88px + 24%);bottom:72px}.landscape-device .reader-zone-menu{height:72px}.landscape-device .overlay-menu{left:120px;right:120px}.landscape-device .zone-map{top:88px}.landscape-device .zone-map .prev{height:24%}.landscape-device .zone-map .next{height:calc(100% - 24% - 72px)}.landscape-device .zone-map .menu{height:72px}
+    @media (orientation: landscape){.phone{--phone-w:760px;min-height:450px}.screen{min-height:430px}.reader-body{font-size:17px;line-height:1.5;padding-bottom:90px}.reader-zone-prev{height:24%}.reader-zone-next{top:calc(88px + 24%);bottom:72px}.reader-zone-menu{height:72px}.overlay-menu{bottom:10px}.zone-map .prev{height:24%}.zone-map .next{height:calc(100% - 24% - 72px)}.zone-map .menu{height:72px}}
+
+  </style>
+</head>
+<body>
+<header class="hero">
+  <div class="eyebrow">SponsrReader · Android reader app design</div>
+  <h1>Page-based offline reader for Sponsr subscriptions.</h1>
+  <p>Latest screen designs reflect automatic local article storage, paginated navigation, reader horizontal tap bands for two-handed page flipping, long-tap removal actions, date-based cleanup, RU/EN interface selection, and portrait/landscape adaptation.</p>
+</header>
+
+<section class="section">
+  <div class="section-title"><h2>Navigation model</h2><div class="note">No scrolling. Each screen is a page. Picker screens keep side zones for page lists. The full reader uses horizontal invisible bands: top for previous page, middle for next page, and bottom for actions.</div></div>
+  <div class="grid">
+    <div class="spec"><h3>Invisible active areas</h3><ul><li>Reader top band: previous page, full screen width.</li><li>Reader middle band: next page, full screen width.</li><li>Lowest band: contextual overlay menu.</li><li>Zones stay invisible and are drawn only as temporary tap feedback.</li></ul></div>
+    <div class="spec"><h3>Offline storage rule</h3><ul><li>All new subscribed articles are downloaded automatically.</li><li>Article picker long tap removes a local article copy.</li><li>Bookmarks/highlights are kept when the article body is removed.</li><li>Removed articles can be re-downloaded during sync.</li></ul></div>
+    <div class="spec"><h3>Cleanup rule</h3><ul><li>Settings include “Remove old articles and bookmarks”.</li><li>User chooses a date, confirms, and content older than that date is removed from local storage.</li><li>Danger confirmation prevents accidental deletion.</li></ul></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-title"><h2>Main screens</h2><div class="note">The screens below show the app state after login and sync. Bottom menus are replaced by tap-revealed overlays.</div></div>
+  <div class="grid">
+    <div class="phone"><div class="screen">
+      <div class="status"><span>09:41</span><span>Wi‑Fi · 86%</span></div>
+      <div class="topbar"><div class="brand">SponsrReader</div><div class="icon">☾</div></div>
+      <button class="tap-zone tap-left"></button><button class="tap-zone tap-right"></button><button class="tap-zone tap-bottom"></button>
+      <div class="content">
+        <div class="pill-row"><span class="pill active">Authorized</span><span class="pill">Sync 4 min ago</span><span class="pill">LCD profile</span></div>
+        <div class="summary"><h3>Subscription updates</h3><div class="meta">12 new articles from 5 authors downloaded locally</div><div class="stat-grid"><div class="stat"><b>128</b><span class="meta">stored articles</span></div><div class="stat"><b>47</b><span class="meta">bookmarks</span></div></div></div>
+        <h3>Recently read</h3>
+        <div class="list">
+          <div class="article"><div><h3>Long essay with preserved layout</h3><div class="meta">Author A · 63% · local</div></div><div class="badge local">LOCAL</div></div>
+          <div class="article"><div><h3>Serialized chapter, part 9</h3><div class="meta">Author B · stopped at page 14</div></div><div class="badge local">LOCAL</div></div>
+          <div class="article"><div><h3>Research notes and images</h3><div class="meta">Author C · 22 min read</div></div><div class="badge local">LOCAL</div></div>
+        </div>
+      </div>
+      <div class="tap-hint hint-left">Prev page</div><div class="tap-hint hint-right">Next page</div><div class="tap-hint hint-bottom">Tap: actions</div>
+    </div></div>
+
+    <div class="phone"><div class="screen">
+      <div class="status"><span>09:41</span><span>Library · page 2/18</span></div>
+      <div class="topbar"><div class="icon">⌕</div><div class="brand">Articles</div><div class="icon">⇅</div></div>
+      <button class="tap-zone tap-left"></button><button class="tap-zone tap-right"></button><button class="tap-zone tap-bottom"></button>
+      <div class="content">
+        <div class="search"><span>Search text, author, or YYYY‑MM‑DD</span><b>⌕</b></div>
+        <div class="pill-row"><span class="pill active">All authors</span><span class="pill">Unread</span><span class="pill">Recently updated</span></div>
+        <div class="list" style="margin-top:14px">
+          <div class="article"><div><h3>New article title</h3><div class="meta">Author · May 17, 2026 · downloaded</div></div><div class="badge local">LOCAL</div></div>
+          <div class="article"><div><h3>Old downloaded article</h3><div class="meta">Author · Jan 22, 2026 · long tap opens remove</div></div><div class="badge local">LOCAL</div><div class="longpress">Remove local copy<br/>Keep bookmarks</div></div>
+          <div class="article"><div><h3>Previously removed article</h3><div class="meta">Author · can re-download</div></div><div class="badge removed">REMOVED</div></div>
+        </div>
+        <div class="pager"><span>‹ Previous article page</span><span>Next article page ›</span></div>
+      </div>
+      <div class="overlay-menu"><div class="nav-action"><span>⌂</span>Home</div><div class="nav-action"><span>★</span>Bookmarks</div><div class="nav-action"><span>↻</span>Sync</div><div class="nav-action"><span>⚙</span>Settings</div></div>
+    </div></div>
+
+    <div class="phone"><div class="screen">
+      <div class="status"><span>09:41</span><span>Marks · page 1/7</span></div>
+      <div class="topbar"><div class="icon">⌕</div><div class="brand">Bookmarks</div><div class="icon">☷</div></div>
+      <button class="tap-zone tap-left"></button><button class="tap-zone tap-right"></button><button class="tap-zone tap-bottom"></button>
+      <div class="content">
+        <div class="search"><span>Search bookmark text, note, date</span><b>⌕</b></div>
+        <div class="pill-row"><span class="pill active">Highlights</span><span class="pill">Bookmarks</span><span class="pill">Notes</span></div>
+        <div class="list" style="margin-top:14px">
+          <div class="article"><div><h3>“Important selected passage…”</h3><div class="meta">Author · Article · page 8 · kept locally</div></div><div class="badge">MARK</div></div>
+          <div class="article"><div><h3>Bookmark at chapter break</h3><div class="meta">Author · Article · long tap to remove</div></div><div class="badge">NOTE</div><div class="longpress">Remove bookmark</div></div>
+          <div class="article"><div><h3>“Quote preserved after article removal…”</h3><div class="meta">Source article removed · bookmark kept</div></div><div class="badge removed">ORPHAN</div></div>
+        </div>
+      </div>
+      <div class="tap-hint hint-bottom">Tap bottom: filter / export / settings</div>
+    </div></div>
+
+    <div class="phone"><div class="screen">
+      <div class="status"><span>09:41</span><span>Settings</span></div>
+      <div class="topbar"><div class="icon">‹</div><div class="brand">Settings</div><div class="icon">?</div></div>
+      <button class="tap-zone tap-left"></button><button class="tap-zone tap-right"></button><button class="tap-zone tap-bottom"></button>
+      <div class="content">
+        <div class="setting-row"><div><b>Interface language</b><div class="meta">Application UI language</div></div><div class="seg"><button class="active">RU</button><button>EN</button></div></div>
+        <div class="setting-row"><div><b>Display profile</b><div class="meta">LCD / OLED / Kaleido 3</div></div><div class="icon">▣</div></div>
+        <div class="setting-row"><div><b>Automatic downloads</b><div class="meta">Required: all new articles saved locally</div></div><div class="toggle"></div></div>
+        <div class="setting-row"><div><b>Page navigation hints</b><div class="meta">Show temporary tap-zone overlays</div></div><div class="toggle"></div></div>
+        <div class="danger-card"><h3>Remove old articles and bookmarks</h3><div class="meta">Choose a cutoff date. After confirmation, older local articles, bookmarks, highlights, and notes are removed from this device.</div><div class="datepick"><div class="datebox">Before: 2026‑01‑01</div><button class="danger-btn">Confirm</button></div></div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-title"><h2>Reader screen</h2><div class="note">The reader keeps the display for text. No bottom menu and no “Offline” button. Navigation uses full-width horizontal tap bands so either hand can turn pages.</div></div>
+  <div class="grid">
+    <div class="phone"><div class="screen eink reader-full">
+      <div class="status"><span>09:41</span><span>Article · page 12/41</span></div>
+      <div class="topbar"><div class="icon">‹</div><div class="brand" style="font-size:18px">Reader</div><div class="icon">Aa</div></div>
+      <button class="reader-zone reader-zone-prev"></button><button class="reader-zone reader-zone-next"></button><button class="reader-zone reader-zone-menu"></button>
+      <div class="zone-map"><div class="prev">Previous page area</div><div class="next">Next page area</div><div class="menu">Actions area</div></div>
+      <div class="reader-body">
+        <h2>Article title with preserved formatting</h2>
+        <div class="meta" style="font-family:Inter,sans-serif;margin-bottom:14px">Author · stored locally · progress saved per author</div>
+        <p>The article is presented as discrete pages, not a scrolling document. Formatting is preserved, but margins, font size, contrast, and image rendering are optimized for the selected display profile.</p>
+        <p>Selected passages can become <mark>multiple bookmarks or highlights</mark>. The current reading point is stored per article and per author.</p>
+        <p>The upper invisible band goes to the previous page. The large middle band goes to the next page. The lowest band opens actions only after tap.</p>
+      </div>
+      <div class="tap-hint hint-top">Previous page</div><div class="tap-hint hint-middle">Next page</div><div class="tap-hint hint-bottom">Actions</div>
+    </div></div>
+
+    <div class="phone"><div class="screen eink reader-full">
+      <div class="status"><span>09:41</span><span>Reader actions</span></div>
+      <div class="topbar"><div class="icon">‹</div><div class="brand" style="font-size:18px">Reader</div><div class="icon">Aa</div></div>
+      <button class="reader-zone reader-zone-prev"></button><button class="reader-zone reader-zone-next"></button><button class="reader-zone reader-zone-menu"></button>
+      <div class="reader-body">
+        <h2>Tap-revealed controls</h2>
+        <p>The contextual menu appears only after tapping the lowest invisible band. It does not reserve permanent space and contains no offline control because storage is automatic.</p>
+      </div>
+      <div class="overlay-menu"><div class="nav-action"><span>☷</span>TOC</div><div class="nav-action"><span>★</span>Mark</div><div class="nav-action"><span>Aa</span>Text</div><div class="nav-action"><span>↻</span>Refresh</div></div>
+    </div></div>
+
+    <div class="phone landscape-device"><div class="screen eink reader-full">
+      <div class="status"><span>09:41</span><span>Landscape reader · page 12/41</span></div>
+      <div class="topbar"><div class="icon">‹</div><div class="brand" style="font-size:18px">Landscape reader</div><div class="icon">Aa</div></div>
+      <button class="reader-zone reader-zone-prev"></button><button class="reader-zone reader-zone-next"></button><button class="reader-zone reader-zone-menu"></button>
+      <div class="zone-map"><div class="prev">Previous page area · full width</div><div class="next">Next page area · full width</div><div class="menu">Actions area</div></div>
+      <div class="reader-body">
+        <h2>Landscape adaptation</h2>
+        <div class="meta" style="font-family:Inter,sans-serif;margin-bottom:14px">Same gestures · wider layout · two-column text when suitable</div>
+        <p>In landscape orientation, the reader keeps the same vertical interaction model: the top band goes back, the center band advances, and the lowest band opens actions.</p>
+        <p>The content area can switch to two balanced columns or a wider single column depending on font size, screen class, and e-ink refresh settings.</p>
+      </div>
+      <div class="tap-hint hint-top">Previous page</div><div class="tap-hint hint-middle">Next page</div><div class="tap-hint hint-bottom">Actions</div>
+    </div></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-title"><h2>Implementation notes</h2><div class="note">These rules should be carried into the Android implementation and interaction specs.</div></div>
+  <div class="grid">
+    <div class="spec"><h3>Pagination and orientation</h3><ul><li>Precompute page boundaries after font/theme/display/orientation changes.</li><li>Use stable anchors so bookmarks survive repagination.</li><li>Picker screens paginate item lists instead of vertical scrolling.</li><li>Reader tap bands preserve the same order in portrait and landscape: previous, next, actions.</li></ul></div>
+    <div class="spec"><h3>Long tap behavior</h3><ul><li>Article picker: remove local article body and media; keep bookmarks, notes, highlights, progress metadata.</li><li>Bookmarks picker: remove the selected bookmark/highlight/note after confirmation.</li><li>Use clear undo snackbar where possible.</li></ul></div>
+    <div class="spec"><h3>Storage cleanup</h3><ul><li>Date cleanup is destructive and must require confirmation.</li><li>Consider separate toggles later: remove articles only, bookmarks only, or both.</li><li>Keep sync metadata so content can be re-downloaded if still available.</li></ul></div>
+  </div>
+</section>
+</body>
+</html>

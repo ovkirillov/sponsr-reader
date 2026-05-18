@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SponsrReader</string>
+    <string name="home_title">SponsrReader</string>
+    <string name="articles_title">Articles</string>
+    <string name="bookmarks_title">Bookmarks</string>
+    <string name="settings_title">Settings</string>
+    <string name="reader_title">Reader</string>
+    <string name="all_authors">All authors</string>
+    <string name="unread">Unread</string>
+    <string name="recently_updated">Recently updated</string>
+    <string name="no_articles">No articles yet</string>
+    <string name="sync_now">Sync</string>
+    <string name="remove_local">Remove local copy</string>
+    <string name="keep_bookmarks">Keep bookmarks</string>
+    <string name="remove_bookmark">Remove bookmark</string>
+    <string name="confirm_delete">Confirm deletion</string>
+    <string name="cancel">Cancel</string>
+    <string name="search_hint">Search text, author, or date…</string>
+    <string name="prev_page">Previous page</string>
+    <string name="next_page">Next page</string>
+    <string name="language">Interface language</string>
+    <string name="display_profile">Display profile</string>
+    <string name="auto_download">Automatic downloads</string>
+    <string name="page_hints">Page navigation hints</string>
+    <string name="cleanup_old">Remove old articles and bookmarks</string>
+    <string name="cleanup_desc">Choose a cutoff date. After confirmation, older local articles, bookmarks, highlights, and notes are removed from this device.</string>
+    <string name="confirm">Confirm</string>
+    <string name="stored_articles">stored articles</string>
+    <string name="bookmarks_count">bookmarks</string>
+    <string name="recently_read">Recently read</string>
+    <string name="subscription_updates">Subscription updates</string>
+    <string name="local">LOCAL</string>
+    <string name="removed">REMOVED</string>
+    <string name="orphan">ORPHAN</string>
+    <string name="mark">MARK</string>
+    <string name="note">NOTE</string>
+    <string name="highlights">Highlights</string>
+    <string name="bookmarks_tab">Bookmarks</string>
+    <string name="notes">Notes</string>
+    <string name="table_of_contents">TOC</string>
+    <string name="text_settings">Text</string>
+    <string name="refresh">Refresh</string>
+    <string name="home">Home</string>
+    <string name="new_articles">%1$d new articles from %2$d authors downloaded locally</string>
+</resources>

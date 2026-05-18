@@ -1,0 +1,12 @@
+#!/bin/sh
+# Gradle wrapper script for SponsrReader
+
+# Determine the project base dir
+SCRIPT_DIR="$( cd "$( dirname "$0" )" && pwd )"
+
+# Add Java to path
+export JAVA_HOME="c:\Program Files\Java\jdk-22"
+export ANDROID_HOME="$HOME/AppData/Local/Android/Sdk"
+
+# Execute Gradle wrapper
+exec "$SCRIPT_DIR/gradlew" "$@"

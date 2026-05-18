@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SponsrReader Architecture — Updated Implementation Scenario</title>
+<style>
+:root{--bg:#0f1115;--panel:#171b22;--panel2:#202632;--text:#eef2f7;--muted:#aeb8c7;--line:#313847;--accent:#8ab4ff;--ok:#7ee787;--warn:#ffd166;--bad:#ff7b72;--code:#10151d}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}header{padding:38px 42px;border-bottom:1px solid var(--line);background:linear-gradient(135deg,#172033,#10131a)}h1{margin:0 0 10px;font-size:34px;line-height:1.15}h2{margin:34px 0 14px;font-size:24px}h3{margin:24px 0 10px;font-size:18px}p{margin:8px 0;color:var(--muted)}main{max-width:1180px;margin:0 auto;padding:28px 28px 80px}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;margin:18px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--muted);margin:3px 5px 3px 0}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}pre{background:var(--code);border:1px solid var(--line);border-radius:14px;padding:16px;overflow:auto;color:#dbe8ff}.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.box{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.arrow{color:var(--accent);font-weight:700}.small{font-size:13px}.table{width:100%;border-collapse:collapse;margin-top:10px}.table th,.table td{border:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}.table th{background:var(--panel2);color:#fff}.must{border-left:4px solid var(--accent)}.danger{border-left:4px solid var(--bad)}.toc a{display:block;color:var(--accent);text-decoration:none;margin:4px 0}.phase{counter-increment:phase}.phase h3:before{content:"Phase " counter(phase) ": ";color:var(--accent)}ol.phases{counter-reset:phase;list-style:none;padding:0}li.phase{margin:0 0 18px}.kbd{border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;padding:1px 6px;background:#0c1118;color:#fff}.note{background:#152033;border:1px solid #2d446b;border-radius:14px;padding:14px}</style>
+</head>
+<body>
+<header>
+  <h1>SponsrReader Architecture</h1>
+  <p>Updated implementation scenario: first build a Windows 11 / Python 3 sample-input collector that logs in with user-provided credentials, captures authenticated reference pages, fetches the latest article from each subscribed author, and stores one article per author locally. Later phases consume these samples to build the parser, local database, Android reader, and tests.</p>
+  <span class="pill">Windows 11</span><span class="pill">Python 3.11+</span><span class="pill">Playwright</span><span class="pill">Authenticated user-owned access</span><span class="pill">Sample inputs first</span>
+</header>
+<main>
+<section class="card toc">
+<h2>Contents</h2>
+<a href="#principles">1. Non-negotiable implementation principles</a>
+<a href="#scenario">2. Updated implementation scenario</a>
+<a href="#modules">3. Logical module breakdown</a>
+<a href="#collector">4. Windows Python sample-input collector</a>
+<a href="#protocols">5. Protocols and inter-module communication</a>
+<a href="#storage">6. Local sample-input storage format</a>
+<a href="#phases">7. Next implementation phases</a>
+<a href="#tests">8. Test plan and acceptance criteria</a>
+<a href="#prompts">9. Coding LLM task prompts</a>
+</section>
+
+<section id="principles" class="card must">
+<h2>1. Non-negotiable implementation principles</h2>
+<ul>
+<li><strong>Only use the user’s own authenticated account.</strong> Do not bypass login, paywalls, rate limits, subscription checks, robots restrictions, or access controls.</li>
+<li><strong>Do not hard-code user credentials.</strong> Ask interactively at runtime. Password must be read with <code>getpass</code> or entered directly into the browser by the user.</li>
+<li><strong>Persist session only with user consent.</strong> Browser storage state may be stored locally under <code>samples/session/</code> to avoid repeated logins, but it must be easy to delete.</li>
+<li><strong>Do not redistribute downloaded content.</strong> The local corpus is a private development reference for the app owner.</li>
+<li><strong>Prefer browser automation over reverse-engineered private APIs.</strong> Use Playwright to load the same pages a normal user can access.</li>
+<li><strong>Make scraping selectors adaptive.</strong> Sponsr page structure may change; the collector must store raw HTML, screenshots, URLs, and diagnostic metadata so parsers can be updated from samples.</li>
+</ul>
+</section>
+
+<section id="scenario" class="card">
+<h2>2. Updated implementation scenario</h2>
+<div class="flow">
+  <div class="box">Ask for credentials</div><div class="arrow">→</div>
+  <div class="box">Open sponsr.ru main page</div><div class="arrow">→</div>
+  <div class="box">Find auth hook</div><div class="arrow">→</div>
+  <div class="box">Submit login</div><div class="arrow">→</div>
+  <div class="box">Capture authenticated page</div><div class="arrow">→</div>
+  <div class="box">Discover subscriptions</div><div class="arrow">→</div>
+  <div class="box">Fetch latest article per author</div><div class="arrow">→</div>
+  <div class="box">Store sample inputs</div><div class="arrow">→</div>
+  <div class="box">Build parsers and app</div>
+</div>
+<p>The first deliverable is <code>collect_sponsr_samples.py</code>. It creates a reproducible local reference corpus used by every later module. The Android app must not be implemented until the collector produces enough representative HTML samples.</p>
+</section>
+
+<section id="modules" class="card">
+<h2>3. Logical module breakdown</h2>
+<table class="table">
+<thead><tr><th>Module</th><th>Responsibility</th><th>Input</th><th>Output</th></tr></thead>
+<tbody>
+<tr><td><strong>AuthAutomation</strong></td><td>Open site, discover login controls, submit credentials or let user complete login manually.</td><td>Base URL, email/login, password, optional existing session state.</td><td>Authenticated Playwright browser context, saved storage state.</td></tr>
+<tr><td><strong>PageCapture</strong></td><td>Save raw HTML, screenshots, final URL, title, timestamps, network summary.</td><td>Playwright page.</td><td><code>page.html</code>, <code>page.png</code>, <code>metadata.json</code>.</td></tr>
+<tr><td><strong>SubscriptionDiscovery</strong></td><td>Find subscribed authors from authenticated pages using robust link heuristics.</td><td>Authenticated main/feed HTML.</td><td><code>subscriptions.json</code> with author names and URLs.</td></tr>
+<tr><td><strong>ArticleDiscovery</strong></td><td>For each author, detect the latest accessible article.</td><td>Author page HTML.</td><td><code>articles_index.json</code> containing one latest article URL per author.</td></tr>
+<tr><td><strong>ArticleCapture</strong></td><td>Open each article URL and save raw HTML plus readability diagnostics.</td><td>Article URLs.</td><td>Per-author sample article folders.</td></tr>
+<tr><td><strong>SampleStore</strong></td><td>Canonical local folder layout and manifest generation.</td><td>Captured pages and metadata.</td><td>Versioned sample corpus under <code>samples/</code>.</td></tr>
+<tr><td><strong>ParserPipeline</strong></td><td>Later phase: transform raw HTML into normalized article model.</td><td>Sample HTML.</td><td>Article JSON, reader HTML, assets manifest.</td></tr>
+<tr><td><strong>AndroidReader</strong></td><td>Later phase: offline-first paginated reading app.</td><td>Normalized articles and local DB.</td><td>Reader UI, bookmarks, progress, search, cleanup.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="collector" class="card">
+<h2>4. Windows Python sample-input collector</h2>
+<h3>4.1 Required dependencies</h3>
+<pre><code>py -3.11 -m venv .venv
+.venv\Scripts\activate
+pip install playwright beautifulsoup4 lxml python-slugify rich
+python -m playwright install chromium</code></pre>
+
+<h3>4.2 Script contract</h3>
+<ul>
+<li>File name: <code>collect_sponsr_samples.py</code></li>
+<li>Platform: Windows 11, Python 3.11+</li>
+<li>Default output folder: <code>samples/sponsr_YYYYMMDD_HHMMSS/</code></li>
+<li>Default browser: Playwright Chromium, visible window, non-headless.</li>
+<li>Login method: automatic attempt first; manual fallback if auth controls or captcha/2FA prevent automation.</li>
+<li>Collection limit: exactly one latest accessible article per discovered subscribed author.</li>
+</ul>
+
+<h3>4.3 Implementation skeleton for the coding LLM</h3>
+<pre><code>"""
+collect_sponsr_samples.py
+Private sample-input collector for the user's own Sponsr account.
+Do not bypass access controls. Use visible browser automation and manual fallback.
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import re
+import time
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Iterable
+from urllib.parse import urljoin, urlparse
+
+from bs4 import BeautifulSoup
+from playwright.sync_api import sync_playwright, Page, BrowserContext, TimeoutError as PlaywrightTimeoutError
+from rich.console import Console
+from slugify import slugify
+
+BASE_URL = "https://sponsr.ru/"
+console = Console()
+
+@dataclass
+class CapturedPage:
+    kind: str
+    url: str
+    final_url: str
+    title: str
+    html_path: str
+    screenshot_path: str | None
+    captured_at: str
+
+@dataclass
+class Subscription:
+    author_name: str
+    author_url: str
+    evidence: str
+
+@dataclass
+class ArticleCandidate:
+    author_name: str
+    author_url: str
+    article_title: str
+    article_url: str
+    evidence: str
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def write_json(path: Path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def capture_page(page: Page, out_dir: Path, kind: str, name: str, screenshot: bool = True) -> CapturedPage:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    html_path = out_dir / f"{slugify(name) or 'page'}.html"
+    png_path = out_dir / f"{slugify(name) or 'page'}.png"
+    html_path.write_text(page.content(), encoding="utf-8")
+    shot = None
+    if screenshot:
+        try:
+            page.screenshot(path=str(png_path), full_page=True)
+            shot = str(png_path)
+        except Exception as exc:
+            console.print(f"[yellow]Screenshot failed for {page.url}: {exc}[/yellow]")
+    rec = CapturedPage(kind=kind, url=page.url, final_url=page.url, title=page.title(),
+                       html_path=str(html_path), screenshot_path=shot, captured_at=now_iso())
+    write_json(out_dir / f"{slugify(name) or 'page'}.metadata.json", asdict(rec))
+    return rec
+
+
+def find_auth_hook_and_login(page: Page, username: str, password: str) -> bool:
+    """Try common auth hooks. If this fails, caller must use manual login fallback."""
+    auth_texts = ["Войти", "Вход", "Login", "Log in", "Sign in"]
+    for text in auth_texts:
+        loc = page.get_by_text(text, exact=False)
+        try:
+            if loc.count() > 0:
+                loc.first.click(timeout=3000)
+                break
+        except Exception:
+            pass
+
+    # Try common input selectors, not site-private API assumptions.
+    login_selectors = [
+        'input[type="email"]', 'input[name*="email" i]', 'input[name*="login" i]',
+        'input[autocomplete="username"]', 'input[type="text"]'
+    ]
+    password_selectors = ['input[type="password"]', 'input[autocomplete="current-password"]']
+
+    login_input = None
+    for sel in login_selectors:
+        try:
+            cand = page.locator(sel).first
+            if cand.count() > 0 and cand.is_visible(timeout=1500):
+                login_input = cand
+                break
+        except Exception:
+            pass
+
+    password_input = None
+    for sel in password_selectors:
+        try:
+            cand = page.locator(sel).first
+            if cand.count() > 0 and cand.is_visible(timeout=1500):
+                password_input = cand
+                break
+        except Exception:
+            pass
+
+    if not login_input or not password_input:
+        return False
+
+    login_input.fill(username)
+    password_input.fill(password)
+
+    submit_selectors = ['button[type="submit"]', 'input[type="submit"]']
+    for sel in submit_selectors:
+        try:
+            btn = page.locator(sel).first
+            if btn.count() > 0 and btn.is_visible(timeout=1500):
+                btn.click()
+                page.wait_for_load_state("networkidle", timeout=20000)
+                return True
+        except Exception:
+            pass
+
+    password_input.press("Enter")
+    page.wait_for_load_state("networkidle", timeout=20000)
+    return True
+
+
+def ensure_authenticated(page: Page, context: BrowserContext, username: str, password: str, session_path: Path) -> None:
+    page.goto(BASE_URL, wait_until="domcontentloaded")
+    page.wait_for_load_state("networkidle", timeout=20000)
+    success = find_auth_hook_and_login(page, username, password)
+    if not success:
+        console.print("[yellow]Automatic auth hook not found. Complete login manually in the opened browser window.[/yellow]")
+    console.print("Press Enter here after the page shows your authenticated account/feed...")
+    input()
+    context.storage_state(path=str(session_path))
+
+
+def same_site(url: str) -> bool:
+    try:
+        return urlparse(url).netloc.endswith("sponsr.ru")
+    except Exception:
+        return False
+
+
+def score_author_link(text: str, href: str) -> int:
+    href_l = href.lower()
+    text_l = text.lower()
+    score = 0
+    if href_l.startswith("/") or "sponsr.ru" in href_l: score += 1
+    if re.search(r"/[a-z0-9_\-]+/?$", href_l): score += 2
+    if any(w in text_l for w in ["автор", "подпис", "author", "subscription"]): score += 1
+    if any(bad in href_l for bad in ["/login", "/auth", "/settings", "/support", "/pay", "/logout"]): score -= 5
+    return score
+
+
+def discover_subscriptions(page: Page) -> list[Subscription]:
+    """Heuristic discovery. Store evidence so parser can be improved from samples."""
+    soup = BeautifulSoup(page.content(), "lxml")
+    found: dict[str, Subscription] = {}
+    for a in soup.find_all("a", href=True):
+        text = " ".join(a.get_text(" ", strip=True).split())
+        href = urljoin(BASE_URL, a["href"])
+        if not text or not same_site(href):
+            continue
+        score = score_author_link(text, href)
+        if score >= 2:
+            key = href.rstrip("/")
+            found.setdefault(key, Subscription(author_name=text[:120], author_url=key + "/", evidence=f"score={score}"))
+    return sorted(found.values(), key=lambda x: x.author_name.lower())
+
+
+def score_article_link(text: str, href: str) -> int:
+    href_l = href.lower()
+    score = 0
+    if same_site(href): score += 1
+    if len(text) > 20: score += 2
+    if re.search(r"/\d+", href_l): score += 2
+    if any(word in href_l for word in ["post", "posts", "article", "read"]): score += 2
+    if any(bad in href_l for bad in ["comment", "login", "auth", "settings", "pay"]): score -= 4
+    return score
+
+
+def find_latest_article_for_author(page: Page, sub: Subscription) -> ArticleCandidate | None:
+    page.goto(sub.author_url, wait_until="domcontentloaded")
+    page.wait_for_load_state("networkidle", timeout=20000)
+    soup = BeautifulSoup(page.content(), "lxml")
+    candidates = []
+    for a in soup.find_all("a", href=True):
+        text = " ".join(a.get_text(" ", strip=True).split())
+        href = urljoin(sub.author_url, a["href"])
+        if not text or not same_site(href):
+            continue
+        score = score_article_link(text, href)
+        if score >= 3:
+            candidates.append((score, text[:180], href.rstrip("/") + "/"))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda x: x[0], reverse=True)
+    score, title, href = candidates[0]
+    return ArticleCandidate(sub.author_name, sub.author_url, title, href, f"score={score}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--reuse-session", action="store_true")
+    args = parser.parse_args()
+
+    root = Path(args.out or f"samples/sponsr_{datetime.now().strftime('%Y%m%d_%H%M%S')}").resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    session_path = root / "session" / "storage_state.json"
+    session_path.parent.mkdir(parents=True, exist_ok=True)
+
+    username = input("Sponsr login/email: ").strip()
+    password = getpass.getpass("Sponsr password: ")
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=args.headless)
+        context_kwargs = {}
+        if args.reuse_session and session_path.exists():
+            context_kwargs["storage_state"] = str(session_path)
+        context = browser.new_context(**context_kwargs)
+        page = context.new_page()
+
+        ensure_authenticated(page, context, username, password, session_path)
+        page.goto(BASE_URL, wait_until="domcontentloaded")
+        page.wait_for_load_state("networkidle", timeout=20000)
+        capture_page(page, root / "00_authenticated_home", "authenticated_home", "home")
+
+        subscriptions = discover_subscriptions(page)
+        write_json(root / "subscriptions.json", [asdict(s) for s in subscriptions])
+        console.print(f"Discovered {len(subscriptions)} possible subscriptions")
+
+        articles: list[ArticleCandidate] = []
+        for idx, sub in enumerate(subscriptions, start=1):
+            safe_author = slugify(sub.author_name)[:80] or f"author_{idx}"
+            author_dir = root / "authors" / safe_author
+            try:
+                candidate = find_latest_article_for_author(page, sub)
+                capture_page(page, author_dir / "author_page", "author_page", "author")
+                if not candidate:
+                    console.print(f"[yellow]No article found for {sub.author_name}[/yellow]")
+                    continue
+                articles.append(candidate)
+                page.goto(candidate.article_url, wait_until="domcontentloaded")
+                page.wait_for_load_state("networkidle", timeout=25000)
+                capture_page(page, author_dir / "latest_article", "article", "latest_article")
+                write_json(author_dir / "latest_article" / "article_candidate.json", asdict(candidate))
+                time.sleep(1.0)
+            except PlaywrightTimeoutError:
+                console.print(f"[yellow]Timeout while processing {sub.author_name}[/yellow]")
+            except Exception as exc:
+                console.print(f"[red]Failed {sub.author_name}: {exc}[/red]")
+
+        write_json(root / "articles_index.json", [asdict(a) for a in articles])
+        write_json(root / "manifest.json", {
+            "created_at": now_iso(),
+            "base_url": BASE_URL,
+            "subscriptions_count": len(subscriptions),
+            "articles_count": len(articles),
+            "notes": "Private authenticated samples for parser/app development. Do not redistribute."
+        })
+        context.close()
+        browser.close()
+
+    console.print(f"[green]Done. Samples stored in: {root}[/green]")
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+
+<div class="note">
+<strong>Important:</strong> the script is intentionally heuristic. The first successful run is expected to produce enough raw pages to replace the heuristics with stable selectors discovered from the actual HTML samples.
+</div>
+</section>
+
+<section id="protocols" class="card">
+<h2>5. Protocols and inter-module communication</h2>
+<h3>5.1 Auth protocol</h3>
+<ol>
+<li>Open <code>https://sponsr.ru/</code> in visible Chromium.</li>
+<li>Search for login/auth UI by visible text and common form selectors.</li>
+<li>Enter credentials supplied at runtime.</li>
+<li>If automated login fails, show manual fallback message and wait for user confirmation.</li>
+<li>Save Playwright storage state to <code>session/storage_state.json</code>.</li>
+<li>Never export cookies outside the local sample folder.</li>
+</ol>
+
+<h3>5.2 Capture protocol</h3>
+<table class="table">
+<tr><th>Step</th><th>Rule</th></tr>
+<tr><td>Navigation</td><td>Use <code>page.goto(url, wait_until="domcontentloaded")</code>, then <code>networkidle</code> when practical.</td></tr>
+<tr><td>HTML</td><td>Save <code>page.content()</code> exactly as loaded after auth.</td></tr>
+<tr><td>Screenshot</td><td>Save full-page PNG for visual parser debugging.</td></tr>
+<tr><td>Metadata</td><td>Save URL, final URL, title, timestamp, capture kind.</td></tr>
+<tr><td>Errors</td><td>Continue to next author and log failure; do not stop the whole run.</td></tr>
+</table>
+
+<h3>5.3 Subscription discovery protocol</h3>
+<ul>
+<li>Input: authenticated home/feed HTML.</li>
+<li>Output: <code>subscriptions.json</code>.</li>
+<li>Discovery uses link heuristics only in Phase 1.</li>
+<li>Each discovered subscription must include an <code>evidence</code> field explaining why it was selected.</li>
+</ul>
+
+<h3>5.4 Article discovery protocol</h3>
+<ul>
+<li>Input: each author URL.</li>
+<li>Output: one latest article candidate per author.</li>
+<li>The first candidate is assumed latest only when the author page is chronologically ordered. If samples show otherwise, later parser phase must inspect dates and sort.</li>
+<li>All ambiguity must be visible in <code>article_candidate.json</code>.</li>
+</ul>
+
+<h3>5.5 Parser handoff protocol</h3>
+<p>The collector does not clean content. It hands raw samples to the parser. Parser must produce:</p>
+<pre><code>{
+  "article_id": "stable-hash-or-url-slug",
+  "author_id": "stable-author-slug",
+  "source_url": "https://sponsr.ru/...",
+  "title": "...",
+  "published_at": "ISO-8601 or null",
+  "captured_at": "ISO-8601",
+  "content_html": "reader-safe cleaned HTML",
+  "plain_text": "search index text",
+  "assets": [],
+  "parser_warnings": []
+}</code></pre>
+</section>
+
+<section id="storage" class="card">
+<h2>6. Local sample-input storage format</h2>
+<pre><code>samples/
+  sponsr_YYYYMMDD_HHMMSS/
+    manifest.json
+    subscriptions.json
+    articles_index.json
+    session/
+      storage_state.json
+    00_authenticated_home/
+      home.html
+      home.png
+      home.metadata.json
+    authors/
+      author_slug/
+        author_page/
+          author.html
+          author.png
+          author.metadata.json
+        latest_article/
+          latest_article.html
+          latest_article.png
+          latest_article.metadata.json
+          article_candidate.json</code></pre>
+<p>Later phases must never depend on live Sponsr pages during parser tests. They must use this folder as deterministic input.</p>
+</section>
+
+<section id="phases" class="card">
+<h2>7. Next implementation phases</h2>
+<ol class="phases">
+<li class="phase"><h3>Sample collector</h3><p>Build and run <code>collect_sponsr_samples.py</code>. Confirm that at least the authenticated home page and one article per author are captured.</p></li>
+<li class="phase"><h3>Selector audit</h3><p>Inspect saved HTML and screenshots. Replace generic link scoring with stable selectors or DOM patterns observed in samples.</p></li>
+<li class="phase"><h3>Parser pipeline</h3><p>Extract article title, author, date, content HTML, images, links, and text. Generate normalized JSON and reader-safe HTML.</p></li>
+<li class="phase"><h3>Local storage model</h3><p>Define SQLite/Room schema: authors, articles, assets, bookmarks, reading progress, deletion tombstones, sync state.</p></li>
+<li class="phase"><h3>Android importer</h3><p>Port collector logic carefully: authenticated WebView/session, WorkManager sync, offline-first storage. Do not embed Python collector in app.</p></li>
+<li class="phase"><h3>Reader UI</h3><p>Implement paginated reader, top previous-page band, middle next-page band, bottom invisible overlay/menu band, portrait/landscape adaptation, LCD and Kaleido 3 profiles.</p></li>
+<li class="phase"><h3>Cleanup and deletion flows</h3><p>Article picker long-tap removes local article content but keeps bookmarks. Bookmark picker long-tap removes selected bookmark. Settings date cleanup removes older local content after confirmation.</p></li>
+</ol>
+</section>
+
+<section id="tests" class="card">
+<h2>8. Test plan and acceptance criteria</h2>
+<h3>8.1 Collector tests</h3>
+<table class="table">
+<thead><tr><th>Test</th><th>Method</th><th>Pass condition</th></tr></thead>
+<tbody>
+<tr><td>Credentials are not stored in source</td><td>Static scan for password literals and environment dumps.</td><td>No credentials appear in files except optional browser session state.</td></tr>
+<tr><td>Manual fallback works</td><td>Disable auto-login selectors in test run.</td><td>Script pauses; user completes login; script continues after Enter.</td></tr>
+<tr><td>Authenticated home captured</td><td>Run script on real account.</td><td><code>00_authenticated_home/home.html</code>, PNG, and metadata exist.</td></tr>
+<tr><td>Subscriptions manifest valid</td><td>Validate JSON schema.</td><td>Every item has <code>author_name</code>, <code>author_url</code>, <code>evidence</code>.</td></tr>
+<tr><td>One article per author</td><td>Compare author folders to article index.</td><td>Each successful author folder has exactly one <code>latest_article.html</code>.</td></tr>
+<tr><td>Failures are non-fatal</td><td>Inject bad author URL.</td><td>Script logs error and continues.</td></tr>
+</tbody>
+</table>
+
+<h3>8.2 Parser tests</h3>
+<ul>
+<li>Given saved sample HTML, parser returns non-empty title, author, and content for every captured article.</li>
+<li>Parser preserves headings, paragraphs, blockquotes, lists, links, and images where present.</li>
+<li>Parser removes navigation, login controls, unrelated subscription UI, comments UI, and scripts.</li>
+<li>Parser output is deterministic: same input produces byte-identical normalized JSON except timestamps.</li>
+</ul>
+
+<h3>8.3 Android app tests</h3>
+<ul>
+<li>Article picker opens from local database with no network connection.</li>
+<li>Reader page navigation works in portrait and landscape.</li>
+<li>Top band goes to previous page; middle band goes to next page; bottom band reveals overlay/menu.</li>
+<li>Long-tap article removal deletes local article body/assets but keeps bookmark rows.</li>
+<li>Long-tap bookmark removal deletes only the selected bookmark.</li>
+<li>Settings cleanup by date requires confirmation and removes older content according to selected cutoff.</li>
+<li>RU/EN selector switches interface strings without changing stored reading data.</li>
+</ul>
+</section>
+
+<section id="prompts" class="card">
+<h2>9. Coding LLM task prompts</h2>
+<h3>Prompt A — Build collector</h3>
+<pre><code>Implement collect_sponsr_samples.py for Windows 11 Python 3.11 using Playwright sync API.
+Follow the architecture document exactly. Use visible Chromium by default. Ask for login/email and password at runtime. Try automatic auth hook discovery, then manual fallback. Capture authenticated home, subscriptions.json, author pages, one latest article per author, screenshots, metadata, and manifest. Do not bypass access controls. Continue on per-author failures.</code></pre>
+
+<h3>Prompt B — Audit samples</h3>
+<pre><code>Given the samples/sponsr_*/ folder, inspect saved HTML and screenshots. Identify stable DOM selectors for subscriptions, author pages, article links, article title, published date, author name, article body, and assets. Produce parser_rules.json and update the collector heuristics only where sample evidence supports it.</code></pre>
+
+<h3>Prompt C — Build parser</h3>
+<pre><code>Build a deterministic parser that consumes the saved raw Sponsr HTML samples and produces normalized article JSON plus reader-safe HTML. Preserve article formatting, remove site chrome, and emit warnings for ambiguous or missing fields. Include unit tests using the stored sample inputs only.</code></pre>
+</section>
+</main>
+</body>
+</html>
