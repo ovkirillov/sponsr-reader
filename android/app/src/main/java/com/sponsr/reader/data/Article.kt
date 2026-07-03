@@ -24,5 +24,7 @@ data class Article(
     val capturedAt: String,
     val contentHtml: String,
     val plainText: String,
-    val isRemovedLocally: Boolean = false
+    val isRemovedLocally: Boolean = false,
+    /** Absolute path of the imported parsed package dir; base for relative assets/ image srcs. */
+    val packageDir: String? = null
 )

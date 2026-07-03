@@ -26,3 +26,6 @@ reviews/
 # OS
 Thumbs.db
 .DS_Store
+
+# pytest
+.pytest_cache/

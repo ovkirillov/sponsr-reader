@@ -1,13 +1,13 @@
 package com.sponsr.reader.data
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 
 @Dao
 interface AuthorDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert, not REPLACE: REPLACE deletes the row and FK CASCADE wipes the author's articles
+    @Upsert
     suspend fun insertAll(authors: List<Author>)
 
     @Query("SELECT * FROM authors ORDER BY name ASC")

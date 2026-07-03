@@ -1,17 +1,18 @@
 package com.sponsr.reader.data
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 
 @Dao
 interface ArticleDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert, not REPLACE: REPLACE deletes the row and FK CASCADE wipes bookmarks/progress,
+    // breaking the "bookmarks survive re-download" rule
+    @Upsert
     suspend fun insertAll(articles: List<Article>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insert(article: Article)
 
     @Update

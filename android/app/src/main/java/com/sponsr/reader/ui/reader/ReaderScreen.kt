@@ -31,6 +31,7 @@ fun ReaderScreen(
     articleTitle: String,
     articleAuthor: String,
     articleHtml: String,
+    packageDir: String? = null,
     currentPage: Int,
     totalPages: Int,
     onBackClick: () -> Unit,
@@ -42,15 +43,17 @@ fun ReaderScreen(
     var hintText by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var webView by remember { mutableStateOf<WebView?>(null) }
+    // file:// base makes relative assets/ image srcs resolve inside the imported package
+    val baseUrl = packageDir?.let { "file://$it/" } ?: "https://sponsr.ru"
 
     fun showHint(text: String) {
         hintText = text
         scope.launch { delay(600); hintText = "" }
     }
 
-    LaunchedEffect(articleHtml) {
+    LaunchedEffect(articleHtml, baseUrl) {
         webView?.loadDataWithBaseURL(
-            "https://sponsr.ru",
+            baseUrl,
             wrapHtml(articleHtml),
             "text/html", "UTF-8", null
         )
@@ -97,6 +100,8 @@ fun ReaderScreen(
                                 settings.displayZoomControls = false
                                 settings.loadWithOverviewMode = true
                                 settings.useWideViewPort = true
+                                // package assets are file:// subresources (default is off since API 30)
+                                settings.allowFileAccess = true
                                 setInitialScale(100)
                                 webViewClient = object : WebViewClient() {
                                     override fun onPageFinished(view: WebView?, url: String?) {
@@ -104,7 +109,7 @@ fun ReaderScreen(
                                     }
                                 }
                                 loadDataWithBaseURL(
-                                    "https://sponsr.ru",
+                                    baseUrl,
                                     wrapHtml(articleHtml),
                                     "text/html", "UTF-8", null
                                 )

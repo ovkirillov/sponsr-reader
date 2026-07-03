@@ -9,9 +9,8 @@ via Playwright storage_state.json for reuse.
 from __future__ import annotations
 
 import argparse
-import getpass
-import os
 import json
+import os
 import re
 import subprocess
 import time
@@ -28,6 +27,8 @@ from slugify import slugify
 BASE_URL = "https://sponsr.ru/"
 SESSION_DIR = Path("sessions").resolve()
 LATEST_SESSION = SESSION_DIR / "latest" / "storage_state.json"
+# App reads getExternalFilesDir(null)/samples/sponsr_*/ — world-writable via adb on Android 10.
+DEVICE_SAMPLES_DIR = "/sdcard/Android/data/com.sponsr.reader/files/samples"
 console = Console()
 
 
@@ -157,19 +158,58 @@ def ensure_authenticated(page: Page, context: BrowserContext, session_path: Path
     console.print("[green]Session saved.[/green]")
 
 
-def push_to_device(sample_root: Path, device_id: str | None) -> None:
-    """Push samples to connected Android device via ADB."""
-    adb = "adb"
-    if device_id:
-        adb += f" -s {device_id}"
-    dest = "/data/local/tmp/sponsr_samples/"
-    cmd = f"{adb} push \"{sample_root}\" \"{dest}\""
-    console.print(f"[blue]Pushing samples to device: {cmd}[/blue]")
+def find_adb() -> str | None:
+    from shutil import which
+    found = which("adb")
+    if found:
+        return found
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        candidate = Path(local) / "Android" / "Sdk" / "platform-tools" / "adb.exe"
+        if candidate.exists():
+            return str(candidate)
+    return None
+
+
+def push_to_device(sample_root: Path, device_id: str | None) -> bool:
+    """Push a samples dir into the app's external files dir on the device.
+
+    The session/ subfolder (browser cookies) is never pushed.
+    """
+    adb_exe = find_adb()
+    if not adb_exe:
+        console.print("[red]adb not found (PATH or %LOCALAPPDATA%\\Android\\Sdk\\platform-tools).[/red]")
+        return False
+    adb = [adb_exe] + (["-s", device_id] if device_id else [])
+    dest = f"{DEVICE_SAMPLES_DIR}/{sample_root.name}"
+    parsed_dir = sample_root / "parsed"
+    if parsed_dir.joinpath("index.json").exists():
+        # Normalized packages are all the app needs — skip raw pages/screenshots
+        items = [parsed_dir] + [p for p in [sample_root / "manifest.json"] if p.exists()]
+    else:
+        items = [p for p in sample_root.iterdir() if p.name != "session"]
+    if not items:
+        console.print(f"[red]Nothing to push in {sample_root}[/red]")
+        return False
+    console.print(f"[blue]Pushing {sample_root.name} -> {dest}[/blue]")
     try:
-        subprocess.run(cmd, shell=True, check=True)
+        subprocess.run(adb + ["shell", "mkdir", "-p", dest], check=True)
+        for item in items:
+            subprocess.run(adb + ["push", str(item), dest + "/"], check=True)
         console.print(f"[green]Samples pushed to {dest}[/green]")
+        return True
     except subprocess.CalledProcessError as exc:
         console.print(f"[red]ADB push failed: {exc}[/red]")
+        console.print("[yellow]Is the device connected and USB debugging authorized? Is the app installed?[/yellow]")
+    return False
+
+
+def latest_local_samples_dir() -> Path | None:
+    base = Path("samples")
+    if not base.is_dir():
+        return None
+    dirs = sorted((p for p in base.iterdir() if p.is_dir() and p.name.startswith("sponsr_")), key=lambda p: p.name)
+    return dirs[-1] if dirs else None
 
 
 def same_site(url: str) -> bool:
@@ -272,7 +312,21 @@ def main() -> None:
     parser.add_argument("--since", default=None, help="Only capture articles published on or after this date (YYYY-MM-DD)")
     parser.add_argument("--push-device", nargs="?", const=True, default=False,
                         help="Push samples to Android device via ADB. Optionally specify device ID.")
+    parser.add_argument("--push-only", nargs="?", const="latest", default=None, metavar="DIR",
+                        help="Skip collection; push an existing samples dir to the device "
+                             "(default: newest samples/sponsr_*). Combine with --push-device ID to pick a device.")
+    parser.add_argument("--no-parse", action="store_true",
+                        help="Skip the parse step after collection (raw samples only)")
     args = parser.parse_args()
+
+    device_id = args.push_device if isinstance(args.push_device, str) else None
+
+    if args.push_only:
+        src = latest_local_samples_dir() if args.push_only == "latest" else Path(args.push_only)
+        if src is None or not src.is_dir():
+            console.print(f"[red]Samples dir not found: {args.push_only}[/red]")
+            raise SystemExit(1)
+        raise SystemExit(0 if push_to_device(src.resolve(), device_id) else 1)
 
     root = Path(args.out or f"samples/sponsr_{datetime.now().strftime('%Y%m%d_%H%M%S')}").resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -281,9 +335,8 @@ def main() -> None:
 
     console.print("[bold]SponsrReader Sample Collector[/bold]")
     console.print(f"Output: {root}")
-
-    username = os.environ.get("SPONSR_LOGIN") or input("Sponsr login/email: ").strip()
-    password = os.environ.get("SPONSR_PASSWORD") or getpass.getpass("Sponsr password: ")
+    # Login is always completed manually in the visible browser (Yandex SmartCaptcha);
+    # credentials are never collected or auto-filled.
 
     since_date: datetime | None = None
     if args.since:
@@ -377,8 +430,18 @@ def main() -> None:
     console.print(f"  Subscriptions: {len(subscriptions)}")
     console.print(f"  Articles captured: {len(articles)}")
 
+    if not args.no_parse:
+        console.print("[blue]Parsing captured pages into normalized packages...[/blue]")
+        try:
+            from parse_articles import parse_samples_dir
+            stats = parse_samples_dir(root, with_assets=True)
+            console.print(f"[green]Parsed: {stats['parsed']} articles, "
+                          f"{stats['paywalled']} paywalled, {stats['assets']} assets[/green]")
+        except Exception as exc:
+            console.print(f"[red]Parser failed: {exc}. Raw samples are intact; "
+                          f"run python/parse_articles.py manually.[/red]")
+
     if args.push_device:
-        device_id = args.push_device if isinstance(args.push_device, str) else None
         push_to_device(root, device_id)
 
 

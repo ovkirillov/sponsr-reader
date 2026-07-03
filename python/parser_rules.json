@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "audited_at": "2026-07-02T23:18:04.752896+00:00",
+  "audit": {
+    "article_pages": 26,
+    "accessible_articles": 25,
+    "total_samples": 26,
+    "coverage_merged_accessible": {
+      "post_id": "25/25",
+      "title": "25/25",
+      "published_at": "25/25",
+      "author_name": "25/25",
+      "author_url": "25/25",
+      "body_html": "25/25",
+      "images": "25/25"
+    }
+  },
+  "page_classification": {
+    "is_article": [
+      {
+        "source": "next_data",
+        "path": "props.pageProps.post.id",
+        "check": "non_empty"
+      },
+      {
+        "source": "meta",
+        "selector": "meta[property=\"og:type\"]",
+        "attr": "content",
+        "equals": "article"
+      }
+    ],
+    "is_available": {
+      "source": "next_data",
+      "path": "props.pageProps.available"
+    }
+  },
+  "next_data": {
+    "container": {
+      "selector": "script#__NEXT_DATA__[type=\"application/json\"]",
+      "format": "json"
+    },
+    "fields": {
+      "post_id": "props.pageProps.post.id",
+      "title": "props.pageProps.post.title",
+      "published_at": "props.pageProps.post.date",
+      "content_type": "props.pageProps.post.content_type",
+      "author_name": "props.pageProps.project.project_title",
+      "author_url": "props.pageProps.project.project_url",
+      "body_html_raw_json": "props.pageProps.post.text",
+      "body_html_chunks": "props.pageProps.formatedBreakPost",
+      "images": "props.pageProps.imagesSrcs",
+      "cover_image": "props.pageProps.post.image",
+      "video_content_html": "props.pageProps.formatedVideoContent"
+    },
+    "notes": "post.text is {post_id, text, titleSearch, textSearch, ts} (dict or JSON string) and holds the COMPLETE body html incl. video embeds — primary. formatedBreakPost (rendered chunks split at the paywall break) drops video embeds — fallback only."
+  },
+  "meta_fallback": {
+    "title": {
+      "selector": "meta[property=\"og:title\"]",
+      "attr": "content",
+      "transform": "split ' | ' take first"
+    },
+    "published_at": {
+      "selector": "meta[property=\"article:published_time\"]",
+      "attr": "content"
+    },
+    "cover_image": {
+      "selector": "meta[property=\"og:image\"]",
+      "attr": "content"
+    },
+    "json_ld": {
+      "selector": "script[type=\"application/ld+json\"]",
+      "type": "BlogPosting",
+      "fields": {
+        "title": "headline",
+        "published_at": "datePublished",
+        "author_name": "author.name",
+        "author_url": "author.url"
+      }
+    }
+  },
+  "dom_fallback": {
+    "comment": "CSS-module hashes change on redeploy; match by prefix with [class*=...]",
+    "title": "[class*=\"postFull_title\"]",
+    "published_at": "[class*=\"PostSecondHeader_date\"]",
+    "body_html": "[class*=\"postFull_postText\"]",
+    "images": "[class*=\"postFull_postText\"] img[src]"
+  },
+  "url_patterns": {
+    "article": "^https://sponsr\\.ru/[a-z0-9_-]+/\\d+(/[^/]*)?/?$",
+    "author": "^https://sponsr\\.ru/[a-z0-9_-]+/?$"
+  }
+}

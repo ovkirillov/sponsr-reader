@@ -3,14 +3,24 @@ package com.sponsr.reader.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.sponsr.reader.data.Article
 import com.sponsr.reader.data.Author
 import com.sponsr.reader.data.Bookmark
 import com.sponsr.reader.data.ReadingProgress
 import com.sponsr.reader.data.SponsrDatabase
+import com.sponsr.reader.ui.login.hasSponsrSession
+import com.sponsr.reader.worker.SponsrSyncWorker
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class SponsrViewModel(application: Application) : AndroidViewModel(application) {
@@ -19,6 +29,7 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
     private val authorDao = db.authorDao()
     private val bookmarkDao = db.bookmarkDao()
     private val progressDao = db.readingProgressDao()
+    private val workManager = WorkManager.getInstance(application)
 
     private val _articles = MutableStateFlow<List<Article>>(emptyList())
     val articles: StateFlow<List<Article>> = _articles.asStateFlow()
@@ -31,6 +42,44 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
+
+    val syncStatus: StateFlow<String> = workManager
+        .getWorkInfosForUniqueWorkFlow(SponsrSyncWorker.WORK_NAME)
+        .map { infos -> infos.firstOrNull()?.let { describeSync(it) } ?: "" }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
+
+    init {
+        refreshAuthState()
+        // Refresh lists when a sync finishes so new articles show up without restarting
+        viewModelScope.launch {
+            workManager.getWorkInfosForUniqueWorkFlow(SponsrSyncWorker.WORK_NAME).collect { infos ->
+                if (infos.firstOrNull()?.state == WorkInfo.State.SUCCEEDED) loadAll()
+            }
+        }
+    }
+
+    /** Auth state = presence of the Sponsr SESS cookie; survives app restarts via CookieManager. */
+    fun refreshAuthState() {
+        _isLoggedIn.value = hasSponsrSession()
+    }
+
+    fun startSync(sinceDate: String? = null) {
+        val data = Data.Builder().apply {
+            sinceDate?.let { putString(SponsrSyncWorker.KEY_SINCE_DATE, it) }
+        }.build()
+        val request = OneTimeWorkRequestBuilder<SponsrSyncWorker>().setInputData(data).build()
+        workManager.enqueueUniqueWork(SponsrSyncWorker.WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    private fun describeSync(info: WorkInfo): String = when (info.state) {
+        WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> "Sync queued…"
+        WorkInfo.State.RUNNING -> "Sync running…"
+        WorkInfo.State.SUCCEEDED ->
+            info.outputData.getString(SponsrSyncWorker.KEY_MESSAGE) ?: "Sync finished"
+        WorkInfo.State.FAILED ->
+            info.outputData.getString(SponsrSyncWorker.KEY_MESSAGE) ?: "Sync failed"
+        WorkInfo.State.CANCELLED -> "Sync cancelled"
+    }
 
     fun loadAll() {
         viewModelScope.launch {
@@ -88,10 +137,6 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
             bookmarkDao.delete(bookmark)
             loadBookmarks()
         }
-    }
-
-    fun setLoggedIn(value: Boolean) {
-        _isLoggedIn.value = value
     }
 
     fun cleanupOlderThan(cutoffDate: String) {

@@ -39,12 +39,52 @@ Headless automation always fails. The approved strategy (reviewed by Qwen3-Coder
 ### Strategy C — undetected-chromedriver (FALLBACK)
 - Only if Playwright session approach proves unreliable.
 
+## Parser rules (Phase 2 — selector audit, DONE 2026-07-03)
+
+`python/parser_rules.json` — extraction rules audited over 26 captured article pages
+(25 accessible; 1 paywalled without subscription, legitimately body-less).
+Coverage on accessible articles: 100% for post_id, title, published_at, author, body, images.
+
+Priority of sources (article pages are Next.js SSR):
+1. **`__NEXT_DATA__` JSON** (`script#__NEXT_DATA__`) — `props.pageProps.post.{id,title,date,text}`,
+   `formatedBreakPost` (rendered body HTML chunks), `project.{project_title,project_url}`,
+   `available` (false = paywalled, no body). `post.text` is a JSON string `{post_id, text}`.
+2. **og:/article: meta + JSON-LD BlogPosting** — title, published_time, og:image, author.
+3. **DOM class prefixes** — CSS-module hashes change on redeploy, match `[class*="postFull_title"]`,
+   `[class*="postFull_postText"]`, `[class*="PostSecondHeader_date"]`.
+
+Re-run the audit after collecting new samples: `python python/audit_selectors.py --write-rules`.
+
+Body extraction subtlety: `post.text` is `{post_id, text, titleSearch, textSearch, ts}` and
+`text` holds the COMPLETE body (video posts keep their embed there); `formatedBreakPost`
+drops video embeds — fallback only.
+
+## Parser pipeline (Phase 3, DONE 2026-07-03)
+
+`python/parse_articles.py` turns raw captures into normalized packages the app imports as-is:
+
+```
+samples/sponsr_*/parsed/
+  index.json                 # summary list
+  <post_id>/article.json     # snake_case metadata + plain_text
+  <post_id>/content.html     # cleaned body only (no scripts/handlers/site chrome)
+  <post_id>/assets/*.jpg     # downloaded images; <img src> rewritten to relative assets/
+```
+
+- Runs automatically at the end of collection (`--no-parse` to skip); standalone:
+  `python python/parse_articles.py [--assets] [--force]`.
+- Tests: `cd python && ../.venv/Scripts/python.exe -m pytest test_parse_articles.py`
+  (13 tests over the 26-sample corpus: coverage, golden article 155138, sanitization, packages).
+- Push prefers `parsed/` (~850KB) over raw pages (~70MB) when index.json exists.
+- `SponsrSyncWorker` imports `parsed/` first (real published_at, ready plain_text,
+  `Article.packageDir` for offline assets) and falls back to legacy raw `authors/` scan.
+- Reader renders with `file://<packageDir>/` base + `allowFileAccess` so relative
+  `assets/` images work offline. Room schema v2 (destructive migration wipes on update — dev-only).
+
 ## Running the collector
 
 ```powershell
-# First run (manual login in visible browser):
-$env:SPONSR_LOGIN = "email"
-$env:SPONSR_PASSWORD = "password"
+# First run (manual login in visible browser; credentials are never asked or auto-filled):
 .venv\Scripts\activate
 python python/collect_sponsr_samples.py --since 2026-05-01
 
@@ -54,9 +94,18 @@ python python/collect_sponsr_samples.py --since 2026-05-01
 # Force re-login:
 python python/collect_sponsr_samples.py --no-reuse-session
 
-# Push samples to Android device:
+# Collect and push to device in one go:
 python python/collect_sponsr_samples.py --push-device
+
+# Push already-collected samples without re-collecting (newest samples/sponsr_* by default):
+python python/collect_sponsr_samples.py --push-only
+python python/collect_sponsr_samples.py --push-only samples/sponsr_20260518_014255 --push-device c2e5953d0906
 ```
+
+Push target is the app's external files dir:
+`/sdcard/Android/data/com.sponsr.reader/files/samples/sponsr_*/`. The `session/`
+subfolder (cookies) is never pushed. adb is located via PATH or
+`%LOCALAPPDATA%\Android\Sdk\platform-tools\`.
 
 ## Android app build & deploy
 
@@ -138,13 +187,39 @@ sponsr-reader/
 
 ## Current bugs (device test, 2026-05-18)
 
-| # | Screen | Bug | Severity |
-|---|--------|-----|----------|
-| B1 | Home | "Authorized" chip does not reflect actual auth state | HIGH |
-| B2 | Settings → Login | WebView does not auto-close after login (Captcha not always triggered) | MEDIUM |
-| B3 | Settings → Sync | Sync does nothing — no samples pushed to device | HIGH |
-| B4 | Settings | "Automatic downloads" switch not wired to storage | LOW |
-| B5 | Settings | "Page navigation hints" switch not wired to storage | LOW |
+| # | Screen | Bug | Severity | Status |
+|---|--------|-----|----------|--------|
+| B1 | Home | "Authorized" chip does not reflect actual auth state | HIGH | **FIXED 2026-07-03** |
+| B2 | Settings → Login | WebView does not auto-close after login (Captcha not always triggered) | MEDIUM | **FIXED 2026-07-03** |
+| B3 | Settings → Sync | Sync does nothing — no samples pushed to device | HIGH | **FIXED 2026-07-03** |
+| B4 | Settings | "Automatic downloads" switch not wired to storage | LOW | open |
+| B5 | Settings | "Page navigation hints" switch not wired to storage | LOW | open |
+
+## Auth implementation (B1/B2 fixes)
+
+- Logged-in state = presence of the **`SESS`** cookie (httpOnly, `.sponsr.ru`, ~1yr) in
+  CookieManager: `hasSponsrSession()` in LoginScreen.kt. Analytics cookies (`_ym_*`, `tmr_*`)
+  exist even for anonymous visitors — never use them as a signal.
+- B2 root cause: Sponsr is a Next.js SPA — post-login redirects are client-side and never fire
+  `onPageFinished`. Detection now uses `doUpdateVisitedHistory` + SESS check, plus a manual
+  **Done** button. The WebView is created once inside `remember {}` (the old code re-created
+  it on every recomposition).
+- ViewModel `refreshAuthState()` re-reads the cookie on start and when LoginScreen closes.
+
+## Room CASCADE data-loss trap (fixed 2026-07-03)
+
+`@Insert(onConflict = REPLACE)` on authors/articles does SQLite INSERT OR REPLACE, which
+DELETEs the old row → FK `onDelete = CASCADE` silently wiped all of the author's articles on
+every sync (20 imported → 3 survived), and re-syncing an article would wipe its bookmarks and
+reading progress. Both DAOs now use `@Upsert`. Never use REPLACE on FK-parent tables here.
+
+B3 root causes (all fixed): push went to /data/local/tmp instead of the app external
+files dir; worker expected `latest_article.html` but collector writes `latest-article.html`;
+worker Gson classes lacked @SerializedName for the snake_case JSON; worker resolved author
+dirs from URL slugs while the collector names them by slugified display name. The worker now
+scans `authors/*/latest_article/article_candidate.json` directly, returns Result.failure with
+a human-readable message (shown in Home/Settings via getWorkInfosForUniqueWorkFlow), and the
+ViewModel reloads lists automatically on sync success.
 
 ## Next-session priority
 

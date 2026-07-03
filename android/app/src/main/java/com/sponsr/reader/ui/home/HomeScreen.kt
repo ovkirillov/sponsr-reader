@@ -18,6 +18,8 @@ fun HomeScreen(
     newArticles: Int,
     newAuthors: Int,
     recentlyRead: List<Pair<String, String>>,
+    syncStatus: String,
+    isLoggedIn: Boolean,
     onArticleClick: (String) -> Unit,
     onArticlesClick: () -> Unit,
     onBookmarksClick: () -> Unit,
@@ -70,9 +72,26 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = {}, label = { Text("Authorized") })
-                AssistChip(onClick = {}, label = { Text("Sync now") }, leadingIcon = { Text("↻", fontSize = 12.sp) })
+                AssistChip(
+                    onClick = onSettingsClick,
+                    label = { Text(if (isLoggedIn) "Authorized" else "Not authorized") },
+                    leadingIcon = { Text(if (isLoggedIn) "✓" else "✗", fontSize = 12.sp) },
+                    colors = if (isLoggedIn) AssistChipDefaults.assistChipColors()
+                    else AssistChipDefaults.assistChipColors(
+                        labelColor = MaterialTheme.colorScheme.error,
+                        leadingIconContentColor = MaterialTheme.colorScheme.error
+                    )
+                )
+                AssistChip(onClick = onSyncClick, label = { Text("Sync now") }, leadingIcon = { Text("↻", fontSize = 12.sp) })
                 AssistChip(onClick = {}, label = { Text("LCD profile") })
+            }
+
+            if (syncStatus.isNotEmpty()) {
+                Text(
+                    syncStatus,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Card(

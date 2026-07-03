@@ -16,7 +16,8 @@ fun SettingsScreen(
     onCleanup: (String) -> Unit,
     onSyncSince: (String) -> Unit,
     onLoginClick: () -> Unit,
-    isLoggedIn: Boolean
+    isLoggedIn: Boolean,
+    syncStatus: String
 ) {
     var cleanupDate by remember { mutableStateOf("2026-01-01") }
     var syncSinceDate by remember { mutableStateOf("2026-05-01") }
@@ -101,6 +102,14 @@ fun SettingsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(value = syncSinceDate, onValueChange = { syncSinceDate = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("YYYY-MM-DD") })
                         Button(onClick = { showSyncDialog = true }) { Text("Sync") }
+                    }
+                    if (syncStatus.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            syncStatus,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

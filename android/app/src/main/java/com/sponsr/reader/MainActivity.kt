@@ -13,9 +13,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import androidx.work.Data
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import com.sponsr.reader.ui.articles.ArticleListItem
 import com.sponsr.reader.ui.articles.ArticlesScreen
 import com.sponsr.reader.ui.bookmarks.BookmarkItem
@@ -26,8 +23,6 @@ import com.sponsr.reader.ui.reader.ReaderScreen
 import com.sponsr.reader.ui.settings.SettingsScreen
 import com.sponsr.reader.ui.theme.SponsrReaderTheme
 import com.sponsr.reader.viewmodel.SponsrViewModel
-import com.sponsr.reader.worker.SponsrSyncWorker
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,13 +39,13 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun AppNavigation() {
         val navController = rememberNavController()
-        val scope = rememberCoroutineScope()
         val vm: SponsrViewModel = viewModel()
 
         val articles by vm.articles.collectAsState()
         val authors by vm.authors.collectAsState()
         val bookmarks by vm.bookmarks.collectAsState()
         val isLoggedIn by vm.isLoggedIn.collectAsState()
+        val syncStatus by vm.syncStatus.collectAsState()
 
         LaunchedEffect(Unit) { vm.loadAll() }
 
@@ -67,14 +62,13 @@ class MainActivity : ComponentActivity() {
                     newArticles = articles.size,
                     newAuthors = authors.size,
                     recentlyRead = readItems,
+                    syncStatus = syncStatus,
+                    isLoggedIn = isLoggedIn,
                     onArticleClick = { navController.navigate("reader/$it") },
                     onArticlesClick = { navController.navigate("articles") },
                     onBookmarksClick = { navController.navigate("bookmarks") },
                     onSettingsClick = { navController.navigate("settings") },
-                    onSyncClick = {
-                        val work = OneTimeWorkRequestBuilder<SponsrSyncWorker>().build()
-                        WorkManager.getInstance(this@MainActivity).enqueue(work)
-                    }
+                    onSyncClick = { vm.startSync() }
                 )
             }
 
@@ -85,7 +79,7 @@ class MainActivity : ComponentActivity() {
                         id = art.id,
                         title = art.title,
                         author = author?.name ?: "?",
-                        date = art.capturedAt.take(10),
+                        date = (art.publishedAt ?: art.capturedAt).take(10),
                         isLocal = !art.isRemovedLocally
                     )
                 }
@@ -123,23 +117,17 @@ class MainActivity : ComponentActivity() {
                 SettingsScreen(
                     onBackClick = { navController.popBackStack() },
                     onCleanup = { cutoffDate -> vm.cleanupOlderThan(cutoffDate) },
-                    onSyncSince = { sinceDate ->
-                        val inputData = Data.Builder()
-                            .putString(SponsrSyncWorker.KEY_SINCE_DATE, sinceDate).build()
-                        val work = OneTimeWorkRequestBuilder<SponsrSyncWorker>()
-                            .setInputData(inputData).build()
-                        WorkManager.getInstance(this@MainActivity).enqueue(work)
-                    },
+                    onSyncSince = { sinceDate -> vm.startSync(sinceDate) },
                     onLoginClick = { navController.navigate("login") },
-                    isLoggedIn = isLoggedIn
+                    isLoggedIn = isLoggedIn,
+                    syncStatus = syncStatus
                 )
             }
 
             composable("login") {
                 LoginScreen(
-                    onBackClick = { navController.popBackStack() },
-                    onLoginSuccess = {
-                        vm.setLoggedIn(true)
+                    onClose = {
+                        vm.refreshAuthState()
                         navController.popBackStack()
                     }
                 )
@@ -154,14 +142,19 @@ class MainActivity : ComponentActivity() {
                 var author by remember { mutableStateOf<com.sponsr.reader.data.Author?>(null) }
                 var progress by remember { mutableStateOf<com.sponsr.reader.data.ReadingProgress?>(null) }
                 LaunchedEffect(articleId) {
-                    vm.getArticle(articleId) { article = it }
-                    article?.let { vm.getAuthor(it.authorId) { author = it } }
-                    article?.let { vm.getReadingProgress(it.id) { progress = it } }
+                    vm.getArticle(articleId) { loaded ->
+                        article = loaded
+                        loaded?.let {
+                            vm.getAuthor(it.authorId) { author = it }
+                            vm.getReadingProgress(it.id) { progress = it }
+                        }
+                    }
                 }
                 ReaderScreen(
                     articleTitle = article?.title ?: "Loading...",
                     articleAuthor = author?.name ?: "",
                     articleHtml = article?.contentHtml ?: "",
+                    packageDir = article?.packageDir,
                     currentPage = progress?.currentPage ?: 0,
                     totalPages = progress?.totalPages ?: 1,
                     onBackClick = { navController.popBackStack() },

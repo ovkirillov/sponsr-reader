@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [Author::class, Article::class, Bookmark::class, ReadingProgress::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class SponsrDatabase : RoomDatabase() {
