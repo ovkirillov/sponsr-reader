@@ -181,7 +181,16 @@ sponsr-reader/
 
 - **Navigation**: Single activity, Navigation Compose, 5 routes: home, articles, bookmarks, settings, login, reader/{articleId}
 - **Data access**: SponsrViewModel (AndroidViewModel) with StateFlow. Home/Articles/Bookmarks read from vm.* StateFlows collected at NavHost level.
-- **Reader**: WebView via AndroidView renders article.contentHtml. Three tap zones overlaid: top 28% (prev), middle 42% (next), bottom 86dp (menu). Purple/green tint feedback.
+- **Reader** (paginated, 2026-07-03): WebView renders cleaned package content as CSS
+  multi-columns with stride = exactly 100vw (portrait 1 column, landscape 2 via media query),
+  so page N starts at scrollLeft = N * innerWidth. Key gotchas: `overflow:hidden` must be on
+  the `#content` element itself (makes scrollWidth include overflow columns and enables
+  programmatic scrollLeft; window.scrollTo does NOT work with body overflow hidden);
+  rotation needs re-align via addOnLayoutChangeListener (page count and stride change).
+  Tap zones: top 28% prev, middle 42% next, bottom 86dp menu (TOC/Mark/Text/Refresh;
+  Mark bookmarks the current page). Progress (page/total) upserted per turn, restored on
+  open. Pages are 0-based internally, 1-based in all UI. Known limitation: kinescope video
+  embeds show "Доступ запрещен" offline (referer check) — needs a placeholder link later.
 - **Settings**: Login button opens WebView login screen. Sync-since date filter. Date-based destructive cleanup with confirmation dialog.
 - **Sync**: WorkManager CoroutineWorker reads sample files from external storage, parses HTML with JSoup, inserts into Room with optional date filter.
 

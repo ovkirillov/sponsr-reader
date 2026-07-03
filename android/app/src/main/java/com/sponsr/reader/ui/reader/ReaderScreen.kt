@@ -24,6 +24,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * Page-based reader (design: no scrolling — discrete pages).
+ *
+ * Pagination = CSS multi-columns laid out horizontally inside a non-scrollable
+ * WebView: column stride is exactly 100vw (portrait: one column per page,
+ * landscape: two), so page N starts at scrollLeft = N * innerWidth. Tap zones
+ * drive window.scrollTo via evaluateJavascript; the WebView never receives
+ * touch gestures because the zones overlay it.
+ */
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,18 +41,17 @@ fun ReaderScreen(
     articleAuthor: String,
     articleHtml: String,
     packageDir: String? = null,
-    currentPage: Int,
-    totalPages: Int,
+    initialPage: Int = 0,
     onBackClick: () -> Unit,
-    onPrevPage: () -> Unit,
-    onNextPage: () -> Unit,
-    onMenuToggle: () -> Unit
+    onProgressChange: (currentPage: Int, totalPages: Int) -> Unit,
+    onAddBookmark: (page: Int) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
     var hintText by remember { mutableStateOf("") }
+    var currentPage by remember { mutableStateOf(initialPage) }
+    var totalPages by remember { mutableStateOf(1) }
     val scope = rememberCoroutineScope()
     var webView by remember { mutableStateOf<WebView?>(null) }
-    // file:// base makes relative assets/ image srcs resolve inside the imported package
     val baseUrl = packageDir?.let { "file://$it/" } ?: "https://sponsr.ru"
 
     fun showHint(text: String) {
@@ -51,12 +59,47 @@ fun ReaderScreen(
         scope.launch { delay(600); hintText = "" }
     }
 
-    LaunchedEffect(articleHtml, baseUrl) {
-        webView?.loadDataWithBaseURL(
-            baseUrl,
-            wrapHtml(articleHtml),
-            "text/html", "UTF-8", null
-        )
+    fun goToPage(page: Int) {
+        webView?.evaluateJavascript("goTo($page)", null)
+    }
+
+    /** Re-read page count (images may load late and reflow columns), then run [then]. */
+    fun refreshPages(then: (Int) -> Unit = {}) {
+        webView?.evaluateJavascript("pages()") { value ->
+            val total = value?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            totalPages = total
+            if (currentPage > total - 1) currentPage = total - 1
+            then(total)
+        }
+    }
+
+    fun turnPage(delta: Int, hint: String) {
+        refreshPages { total ->
+            val target = currentPage + delta
+            when {
+                target < 0 -> showHint("First page")
+                target > total - 1 -> showHint("Last page")
+                else -> {
+                    currentPage = target
+                    goToPage(target)
+                    showHint(hint)
+                    onProgressChange(target, total)
+                }
+            }
+        }
+    }
+
+    // Re-align after rotation: columns reflow to a new stride, page count changes,
+    // and the old scrollLeft lands mid-column. Holder gives the factory-scoped
+    // layout listener access to the current composition state.
+    val realign = remember { arrayOf({}) }
+    SideEffect {
+        realign[0] = {
+            refreshPages { total ->
+                goToPage(currentPage)
+                onProgressChange(currentPage, total)
+            }
+        }
     }
 
     Scaffold(
@@ -64,7 +107,14 @@ fun ReaderScreen(
             TopAppBar(
                 title = { Text("Reader", style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = { TextButton(onClick = onBackClick) { Text("‹") } },
-                actions = { Text("Aa", style = MaterialTheme.typography.titleLarge) }
+                actions = {
+                    Text(
+                        "${currentPage + 1}/$totalPages",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 16.dp)
+                    )
+                }
             )
         }
     ) { padding ->
@@ -73,54 +123,47 @@ fun ReaderScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
-            ) {
-                Text(articleTitle, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "$articleAuthor · page $currentPage/$totalPages",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                Box(modifier = Modifier.weight(1f)) {
-                    AndroidView(
-                        factory = { ctx ->
-                            WebView(ctx).apply {
-                                layoutParams = ViewGroup.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT
-                                )
-                                setBackgroundColor(AndroidColor.TRANSPARENT)
-                                settings.javaScriptEnabled = false
-                                settings.builtInZoomControls = false
-                                settings.displayZoomControls = false
-                                settings.loadWithOverviewMode = true
-                                settings.useWideViewPort = true
-                                // package assets are file:// subresources (default is off since API 30)
-                                settings.allowFileAccess = true
-                                setInitialScale(100)
-                                webViewClient = object : WebViewClient() {
-                                    override fun onPageFinished(view: WebView?, url: String?) {
-                                        webView = view
-                                    }
-                                }
-                                loadDataWithBaseURL(
-                                    baseUrl,
-                                    wrapHtml(articleHtml),
-                                    "text/html", "UTF-8", null
-                                )
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        setBackgroundColor(AndroidColor.TRANSPARENT)
+                        // JS is required for column pagination; content is sanitized by the parser
+                        settings.javaScriptEnabled = true
+                        settings.builtInZoomControls = false
+                        settings.displayZoomControls = false
+                        settings.allowFileAccess = true
+                        isHorizontalScrollBarEnabled = false
+                        isVerticalScrollBarEnabled = false
+                        addOnLayoutChangeListener { view, l, t, r, b, ol, ot, or2, ob ->
+                            if (r - l != or2 - ol || b - t != ob - ot) {
+                                view.postDelayed({ realign[0]() }, 150)
                             }
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
+                        }
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                webView = view
+                                // restore position once layout is ready
+                                view?.evaluateJavascript("pages()") { value ->
+                                    val total = value?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                                    totalPages = total
+                                    val page = initialPage.coerceIn(0, total - 1)
+                                    currentPage = page
+                                    if (page > 0) view.evaluateJavascript("goTo($page)", null)
+                                    onProgressChange(page, total)
+                                }
+                            }
+                        }
+                        loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, articleHtml), "text/html", "UTF-8", null)
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
 
-            // Tap zone overlay — clickable boxes on top of WebView
+            // Tap zone overlay — consumes all touches, WebView itself never scrolls
             val topSource = remember { MutableInteractionSource() }
             val topPressed by topSource.collectIsPressedAsState()
             Box(
@@ -128,7 +171,7 @@ fun ReaderScreen(
                     .fillMaxWidth()
                     .fillMaxHeight(0.28f)
                     .align(Alignment.TopCenter)
-                    .clickable(interactionSource = topSource, indication = null) { onPrevPage(); showHint("Previous page") }
+                    .clickable(interactionSource = topSource, indication = null) { turnPage(-1, "Previous page") }
             ) { if (topPressed) Box(Modifier.fillMaxSize().background(Color(0x407257D8))) }
 
             val midSource = remember { MutableInteractionSource() }
@@ -138,7 +181,7 @@ fun ReaderScreen(
                     .fillMaxWidth()
                     .fillMaxHeight(0.42f)
                     .align(Alignment.Center)
-                    .clickable(interactionSource = midSource, indication = null) { onNextPage(); showHint("Next page") }
+                    .clickable(interactionSource = midSource, indication = null) { turnPage(1, "Next page") }
             ) { if (midPressed) Box(Modifier.fillMaxSize().background(Color(0x407257D8))) }
 
             val botSource = remember { MutableInteractionSource() }
@@ -148,7 +191,7 @@ fun ReaderScreen(
                     .fillMaxWidth()
                     .height(86.dp)
                     .align(Alignment.BottomCenter)
-                    .clickable(interactionSource = botSource, indication = null) { showMenu = !showMenu; onMenuToggle(); showHint("Actions") }
+                    .clickable(interactionSource = botSource, indication = null) { showMenu = !showMenu }
             ) { if (botPressed) Box(Modifier.fillMaxSize().background(Color(0x40277A54))) }
 
             AnimatedVisibility(
@@ -173,9 +216,16 @@ fun ReaderScreen(
                 ) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                         TextButton(onClick = { showMenu = false }) { Text("TOC") }
-                        TextButton(onClick = { showMenu = false }) { Text("Mark") }
+                        TextButton(onClick = {
+                            onAddBookmark(currentPage)
+                            showMenu = false
+                            showHint("Bookmarked page ${currentPage + 1}")
+                        }) { Text("Mark") }
                         TextButton(onClick = { showMenu = false }) { Text("Text") }
-                        TextButton(onClick = { showMenu = false }) { Text("Refresh") }
+                        TextButton(onClick = {
+                            showMenu = false
+                            webView?.loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, articleHtml), "text/html", "UTF-8", null)
+                        }) { Text("Refresh") }
                     }
                 }
             }
@@ -183,14 +233,63 @@ fun ReaderScreen(
     }
 }
 
-private fun wrapHtml(body: String): String = """
+/**
+ * Column stride math: with side margin M=16 and column gap G=32,
+ * portrait column-width = 100vw-2M ⇒ stride (colw+G) = 100vw;
+ * landscape column-width = 50vw-G ⇒ two columns per viewport, page stride 100vw.
+ * Page N therefore starts exactly at scrollLeft = N * innerWidth.
+ */
+private fun escapeHtml(s: String): String =
+    s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+private fun wrapHtml(rawTitle: String, rawAuthor: String, body: String): String {
+    val title = escapeHtml(rawTitle)
+    val author = escapeHtml(rawAuthor)
+    return """
 <!DOCTYPE html>
 <html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
-  body { font-family: sans-serif; font-size: 16px; line-height: 1.6; padding: 0 8px; color: #242119; background: #FFFDF7; }
-  img { max-width: 100%; height: auto; }
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; }
+  body {
+    font-family: sans-serif; font-size: 17px; line-height: 1.55;
+    color: #242119; background: #FFFDF7;
+    box-sizing: border-box; padding: 12px 16px;
+  }
+  #content {
+    height: calc(100vh - 24px);
+    overflow: hidden;   /* makes scrollWidth include overflow columns and enables programmatic scrollLeft */
+    column-gap: 32px;
+    column-fill: auto;
+    column-width: calc(100vw - 32px);
+  }
+  @media (orientation: landscape) {
+    #content { column-width: calc(50vw - 32px); }
+  }
+  img { max-width: 100%; height: auto; break-inside: avoid; }
+  h1, h2, h3 { line-height: 1.25; break-after: avoid; }
+  p { margin: 0 0 0.8em; }
+  blockquote { margin: 0.8em 0 0.8em 1em; padding-left: 0.8em; border-left: 3px solid #7257D8; }
   a { color: #7257D8; }
-  h1, h2, h3 { line-height: 1.2; }
-</style></head><body>$body</body></html>
+  .post-video, iframe { max-width: 100%; break-inside: avoid; }
+  #meta { color: #6d675c; font-size: 13px; margin-bottom: 0.9em; }
+  #title { font-size: 22px; font-weight: 700; line-height: 1.25; margin-bottom: 0.35em; }
+</style>
+<script>
+  function el() { return document.getElementById('content'); }
+  function stride() { return window.innerWidth; }
+  // -0.02 absorbs the trailing gap/margin so an exact fit doesn't round up a phantom page
+  function pages() {
+    return Math.max(1, Math.ceil(el().scrollWidth / stride() - 0.02));
+  }
+  function goTo(p) { el().scrollLeft = p * stride(); }
+</script>
+</head><body>
+<div id="content">
+  <div id="title">$title</div>
+  <div id="meta">$author</div>
+  $body
+</div>
+</body></html>
 """.trimIndent()
+}

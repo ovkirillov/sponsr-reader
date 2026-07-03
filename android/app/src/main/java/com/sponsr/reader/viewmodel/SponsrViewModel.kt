@@ -139,6 +139,34 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun saveProgress(articleId: String, page: Int, total: Int) {
+        viewModelScope.launch {
+            progressDao.upsert(ReadingProgress(
+                articleId = articleId,
+                currentPage = page,
+                totalPages = total,
+                progressPercent = if (total > 0) ((page + 1) * 100 / total) else 0,
+                lastReadAt = nowIso()
+            ))
+        }
+    }
+
+    fun addBookmark(articleId: String, page: Int, textPreview: String) {
+        viewModelScope.launch {
+            bookmarkDao.insert(Bookmark(
+                articleId = articleId,
+                pageNumber = page,
+                text = textPreview,
+                createdAt = nowIso()
+            ))
+            loadBookmarks()
+        }
+    }
+
+    private fun nowIso(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+            .format(java.util.Date())
+
     fun cleanupOlderThan(cutoffDate: String) {
         viewModelScope.launch {
             articleDao.deleteOlderThan(cutoffDate)

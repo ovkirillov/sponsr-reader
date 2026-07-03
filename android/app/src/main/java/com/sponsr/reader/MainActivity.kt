@@ -3,8 +3,11 @@ package com.sponsr.reader
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -98,7 +101,7 @@ class MainActivity : ComponentActivity() {
                         textPreview = bm.text.take(60),
                         author = "",
                         articleTitle = bm.articleId,
-                        pageNumber = bm.pageNumber,
+                        pageNumber = bm.pageNumber + 1,
                         typeLabel = bm.type.name.take(4),
                         statusLabel = if (bm.note != null) "has note" else "kept locally"
                     )
@@ -141,27 +144,38 @@ class MainActivity : ComponentActivity() {
                 var article by remember { mutableStateOf<com.sponsr.reader.data.Article?>(null) }
                 var author by remember { mutableStateOf<com.sponsr.reader.data.Author?>(null) }
                 var progress by remember { mutableStateOf<com.sponsr.reader.data.ReadingProgress?>(null) }
+                var loaded by remember { mutableStateOf(false) }
                 LaunchedEffect(articleId) {
-                    vm.getArticle(articleId) { loaded ->
-                        article = loaded
-                        loaded?.let {
-                            vm.getAuthor(it.authorId) { author = it }
-                            vm.getReadingProgress(it.id) { progress = it }
+                    vm.getArticle(articleId) { art ->
+                        if (art == null) { loaded = true; return@getArticle }
+                        vm.getAuthor(art.authorId) { author = it }
+                        // progress must be known before the reader composes so it can restore the page
+                        vm.getReadingProgress(art.id) { p ->
+                            progress = p
+                            article = art
+                            loaded = true
                         }
                     }
                 }
-                ReaderScreen(
-                    articleTitle = article?.title ?: "Loading...",
-                    articleAuthor = author?.name ?: "",
-                    articleHtml = article?.contentHtml ?: "",
-                    packageDir = article?.packageDir,
-                    currentPage = progress?.currentPage ?: 0,
-                    totalPages = progress?.totalPages ?: 1,
-                    onBackClick = { navController.popBackStack() },
-                    onPrevPage = {},
-                    onNextPage = {},
-                    onMenuToggle = {}
-                )
+                val art = article
+                if (!loaded || art == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        if (loaded) Text("Article not found") else CircularProgressIndicator()
+                    }
+                } else {
+                    ReaderScreen(
+                        articleTitle = art.title,
+                        articleAuthor = author?.name ?: "",
+                        articleHtml = art.contentHtml,
+                        packageDir = art.packageDir,
+                        initialPage = progress?.currentPage ?: 0,
+                        onBackClick = { navController.popBackStack() },
+                        onProgressChange = { page, total -> vm.saveProgress(art.id, page, total) },
+                        onAddBookmark = { page ->
+                            vm.addBookmark(art.id, page, "${art.title} — page ${page + 1}")
+                        }
+                    )
+                }
             }
         }
     }
