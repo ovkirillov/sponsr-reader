@@ -2,6 +2,7 @@ package com.sponsr.reader.worker
 
 import android.content.Context
 import android.util.Log
+import androidx.room.withTransaction
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -46,8 +47,10 @@ class SponsrSyncWorker(
                 try { dateOnlyFormat.parse(it) } catch (e: Exception) { null }
             }
 
+            val authorFilter = inputData.getString(KEY_AUTHOR)?.ifBlank { null }
+
             if (inputData.getString(KEY_MODE) == MODE_LIVE) {
-                return@withContext runLiveSync(sinceDate)
+                return@withContext runLiveSync(sinceDate, authorFilter)
             }
 
             val samplesDir = getLatestSamplesDir()
@@ -62,7 +65,7 @@ class SponsrSyncWorker(
             if (File(parsedDir, "index.json").isFile) {
                 // Preferred path: normalized packages from python/parse_articles.py
                 for (pkg in parsedDir.listFiles().orEmpty().filter { it.isDirectory }) {
-                    when (importParsedPackage(db, pkg, sinceDate)) {
+                    when (importParsedPackage(db, pkg, sinceDate, authorFilter)) {
                         ImportResult.IMPORTED -> imported++
                         ImportResult.SKIPPED -> skipped++
                         ImportResult.UNREADABLE -> unreadable++
@@ -138,9 +141,9 @@ class SponsrSyncWorker(
     }
 
     /** Live mode: fetch new articles straight from sponsr.ru using the user's own session. */
-    private suspend fun runLiveSync(sinceDate: Date?): Result {
+    private suspend fun runLiveSync(sinceDate: Date?, authorFilter: String?): Result {
         val db = SponsrDatabase.getInstance(applicationContext)
-        val result = LiveSync(db).run(sinceDate)
+        val result = LiveSync(db).run(sinceDate, authorFilter)
 
         if (result.authFailed) {
             return fail("Session expired — please log in again")
@@ -159,7 +162,12 @@ class SponsrSyncWorker(
     private enum class ImportResult { IMPORTED, SKIPPED, UNREADABLE }
 
     /** Import one parsed package dir (article.json + content.html [+ assets/]). */
-    private suspend fun importParsedPackage(db: SponsrDatabase, pkg: File, sinceDate: Date?): ImportResult {
+    private suspend fun importParsedPackage(
+        db: SponsrDatabase,
+        pkg: File,
+        sinceDate: Date?,
+        authorFilter: String? = null
+    ): ImportResult {
         val articleJson = File(pkg, "article.json")
         val contentFile = File(pkg, "content.html")
         if (!articleJson.isFile || !contentFile.isFile) return ImportResult.UNREADABLE
@@ -179,24 +187,29 @@ class SponsrSyncWorker(
         if (sinceDate != null && (published ?: captured).before(sinceDate)) return ImportResult.SKIPPED
 
         val authorSlug = rec.authorSlug?.ifBlank { null } ?: "unknown"
-        db.authorDao().insertAll(listOf(Author(
-            id = authorSlug,
-            name = rec.authorName ?: authorSlug,
-            url = rec.authorUrl ?: "",
-            slug = authorSlug
-        )))
-        db.articleDao().insert(Article(
-            id = postId,
-            authorId = authorSlug,
-            title = title,
-            sourceUrl = rec.sourceUrl ?: "",
-            publishedAt = rec.publishedAt,
-            capturedAt = dateOnlyFormat.format(captured),
-            contentHtml = contentFile.readText(),
-            plainText = rec.plainText ?: "",
-            isRemovedLocally = false,
-            packageDir = pkg.absolutePath
-        ))
+        if (authorFilter != null && authorSlug != authorFilter) return ImportResult.SKIPPED
+
+        // Author + article land atomically: a process kill mid-import leaves no partial pair
+        db.withTransaction {
+            db.authorDao().insertAll(listOf(Author(
+                id = authorSlug,
+                name = rec.authorName ?: authorSlug,
+                url = rec.authorUrl ?: "",
+                slug = authorSlug
+            )))
+            db.articleDao().insert(Article(
+                id = postId,
+                authorId = authorSlug,
+                title = title,
+                sourceUrl = rec.sourceUrl ?: "",
+                publishedAt = rec.publishedAt,
+                capturedAt = dateOnlyFormat.format(captured),
+                contentHtml = contentFile.readText(),
+                plainText = rec.plainText ?: "",
+                isRemovedLocally = false,
+                packageDir = pkg.absolutePath
+            ))
+        }
         return ImportResult.IMPORTED
     }
 
@@ -251,6 +264,7 @@ class SponsrSyncWorker(
         const val WORK_NAME = "sponsr_sync"
         const val AUTO_WORK_NAME = "sponsr_auto_sync"
         const val KEY_SINCE_DATE = "since_date"
+        const val KEY_AUTHOR = "author_slug"
         const val KEY_MESSAGE = "message"
         const val KEY_IMPORTED = "imported"
         const val KEY_MODE = "mode"

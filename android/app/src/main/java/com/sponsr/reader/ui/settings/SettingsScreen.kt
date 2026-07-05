@@ -14,10 +14,12 @@ import androidx.compose.ui.unit.dp
 fun SettingsScreen(
     onBackClick: () -> Unit,
     onCleanup: (String) -> Unit,
-    onSyncSince: (String) -> Unit,
+    onSyncSince: (date: String, authorSlug: String?) -> Unit,
     onLoginClick: () -> Unit,
     isLoggedIn: Boolean,
     syncStatus: String,
+    /** Subscribed authors for the sync filter: slug to display name. */
+    authors: List<Pair<String, String>>,
     autoDownloads: Boolean,
     onAutoDownloadsChange: (Boolean) -> Unit,
     navHints: Boolean,
@@ -27,6 +29,10 @@ fun SettingsScreen(
     var syncSinceDate by remember { mutableStateOf("2026-05-01") }
     var showCleanupDialog by remember { mutableStateOf(false) }
     var showSyncDialog by remember { mutableStateOf(false) }
+    // null = all authors
+    var syncAuthorSlug by remember { mutableStateOf<String?>(null) }
+    var authorMenuOpen by remember { mutableStateOf(false) }
+    val syncAuthorName = authors.find { it.first == syncAuthorSlug }?.second ?: "All authors"
 
     Scaffold(
         topBar = {
@@ -103,6 +109,36 @@ fun SettingsScreen(
                     Text("Sync all from date...", style = MaterialTheme.typography.titleMedium)
                     Text("Sync uses your online session when logged in, and local packages otherwise. Only imports articles on or after this date.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
+                    ExposedDropdownMenuBox(
+                        expanded = authorMenuOpen,
+                        onExpandedChange = { authorMenuOpen = it }
+                    ) {
+                        OutlinedTextField(
+                            value = syncAuthorName,
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            label = { Text("Author") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = authorMenuOpen) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = authorMenuOpen,
+                            onDismissRequest = { authorMenuOpen = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("All authors") },
+                                onClick = { syncAuthorSlug = null; authorMenuOpen = false }
+                            )
+                            authors.forEach { (slug, name) ->
+                                DropdownMenuItem(
+                                    text = { Text(name) },
+                                    onClick = { syncAuthorSlug = slug; authorMenuOpen = false }
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(value = syncSinceDate, onValueChange = { syncSinceDate = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("YYYY-MM-DD") })
                         Button(onClick = { showSyncDialog = true }) { Text("Sync") }
@@ -137,8 +173,8 @@ fun SettingsScreen(
             AlertDialog(
                 onDismissRequest = { showSyncDialog = false },
                 title = { Text("Sync since $syncSinceDate") },
-                text = { Text("Import only articles captured on or after $syncSinceDate?") },
-                confirmButton = { TextButton(onClick = { onSyncSince(syncSinceDate); showSyncDialog = false }) { Text("Sync") } },
+                text = { Text("Import articles from $syncAuthorName on or after $syncSinceDate?") },
+                confirmButton = { TextButton(onClick = { onSyncSince(syncSinceDate, syncAuthorSlug); showSyncDialog = false }) { Text("Sync") } },
                 dismissButton = { TextButton(onClick = { showSyncDialog = false }) { Text("Cancel") } }
             )
         }

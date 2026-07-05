@@ -70,8 +70,19 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         .map { infos -> infos.firstOrNull()?.let { describeSync(it) } ?: "" }
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
+    private val _dbNotice = MutableStateFlow("")
+    val dbNotice: StateFlow<String> = _dbNotice.asStateFlow()
+
     init {
         refreshAuthState()
+        // Verify the DB survived any crash/force-stop/reboot before the first reads.
+        viewModelScope.launch {
+            if (!SponsrDatabase.verifyIntegrity(getApplication())) {
+                _dbNotice.value =
+                    "Local database was reset after corruption — run Sync to re-download articles"
+            }
+            loadAll()
+        }
         // Refresh lists when a sync finishes so new articles show up without restarting
         viewModelScope.launch {
             workManager.getWorkInfosForUniqueWorkFlow(SponsrSyncWorker.WORK_NAME).collect { infos ->
@@ -90,12 +101,13 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         _isLoggedIn.value = hasSponsrSession()
     }
 
-    fun startSync(sinceDate: String? = null) {
+    fun startSync(sinceDate: String? = null, authorSlug: String? = null) {
         // Live mode when a Sponsr session is present; otherwise fall back to local packages.
         val mode = if (hasSponsrSession()) SponsrSyncWorker.MODE_LIVE else SponsrSyncWorker.MODE_LOCAL
         val data = Data.Builder().apply {
             putString(SponsrSyncWorker.KEY_MODE, mode)
             sinceDate?.let { putString(SponsrSyncWorker.KEY_SINCE_DATE, it) }
+            authorSlug?.let { putString(SponsrSyncWorker.KEY_AUTHOR, it) }
         }.build()
         val request = OneTimeWorkRequestBuilder<SponsrSyncWorker>().setInputData(data).build()
         workManager.enqueueUniqueWork(SponsrSyncWorker.WORK_NAME, ExistingWorkPolicy.REPLACE, request)

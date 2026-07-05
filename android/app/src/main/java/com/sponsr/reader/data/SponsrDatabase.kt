@@ -1,11 +1,14 @@
 package com.sponsr.reader.data
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Database(
     entities = [Author::class, Article::class, Bookmark::class, ReadingProgress::class],
@@ -34,12 +37,46 @@ abstract class SponsrDatabase : RoomDatabase() {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     SponsrDatabase::class.java,
-                    "sponsr_reader.db"
+                    DB_NAME
                 )
                     .addMigrations(MIGRATION_1_2)
                     .build()
                     .also { INSTANCE = it }
             }
+        }
+
+        private const val DB_NAME = "sponsr_reader.db"
+        private const val TAG = "SponsrDb"
+
+        /**
+         * PRAGMA quick_check against torn writes after a crash, force-stop or reboot.
+         *
+         * SQLite's journal normally rolls back interrupted transactions on open, so this
+         * almost always passes; when the file is genuinely corrupted the database is
+         * deleted and recreated empty — articles are re-syncable, which beats Android's
+         * default behavior of silently dropping the DB with no user-visible signal.
+         *
+         * @return true when the database is healthy; false when it had to be reset.
+         */
+        suspend fun verifyIntegrity(context: Context): Boolean = withContext(Dispatchers.IO) {
+            val healthy = try {
+                getInstance(context).openHelper.readableDatabase
+                    .query("PRAGMA quick_check").use { c ->
+                        c.moveToFirst() && c.getString(0).equals("ok", ignoreCase = true)
+                    }
+            } catch (e: Exception) {
+                Log.e(TAG, "Integrity check failed to run", e)
+                false
+            }
+            if (!healthy) {
+                Log.e(TAG, "Database corrupt — recreating (content is re-syncable)")
+                synchronized(this@Companion) {
+                    try { INSTANCE?.close() } catch (e: Exception) { /* already broken */ }
+                    INSTANCE = null
+                }
+                context.applicationContext.deleteDatabase(DB_NAME)
+            }
+            healthy
         }
     }
 }

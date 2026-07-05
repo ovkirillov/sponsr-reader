@@ -51,8 +51,7 @@ class MainActivity : ComponentActivity() {
         val syncStatus by vm.syncStatus.collectAsState()
         val autoDownloads by vm.autoDownloads.collectAsState()
         val navHints by vm.navHints.collectAsState()
-
-        LaunchedEffect(Unit) { vm.loadAll() }
+        val dbNotice by vm.dbNotice.collectAsState()
 
         NavHost(navController = navController, startDestination = "home") {
 
@@ -67,7 +66,7 @@ class MainActivity : ComponentActivity() {
                     newArticles = articles.size,
                     newAuthors = authors.size,
                     recentlyRead = readItems,
-                    syncStatus = syncStatus,
+                    syncStatus = listOf(dbNotice, syncStatus).filter { it.isNotEmpty() }.joinToString("\n"),
                     isLoggedIn = isLoggedIn,
                     onArticleClick = { navController.navigate("reader/$it") },
                     onArticlesClick = { navController.navigate("articles") },
@@ -126,10 +125,11 @@ class MainActivity : ComponentActivity() {
                 SettingsScreen(
                     onBackClick = { navController.popBackStack() },
                     onCleanup = { cutoffDate -> vm.cleanupOlderThan(cutoffDate) },
-                    onSyncSince = { sinceDate -> vm.startSync(sinceDate) },
+                    onSyncSince = { sinceDate, authorSlug -> vm.startSync(sinceDate, authorSlug) },
                     onLoginClick = { navController.navigate("login") },
                     isLoggedIn = isLoggedIn,
                     syncStatus = syncStatus,
+                    authors = authors.map { it.slug to it.name },
                     autoDownloads = autoDownloads,
                     onAutoDownloadsChange = { vm.setAutoDownloads(it) },
                     navHints = navHints,

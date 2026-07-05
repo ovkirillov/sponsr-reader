@@ -192,6 +192,17 @@ sponsr-reader/
   open. Pages are 0-based internally, 1-based in all UI. Known limitation: kinescope video
   embeds show "Доступ запрещен" offline (referer check) — needs a placeholder link later.
 - **Settings**: Login button opens WebView login screen. Sync-since date filter. Date-based destructive cleanup with confirmation dialog.
+- **DB integrity** (2026-07-06): `SponsrDatabase.verifyIntegrity(context)` runs `PRAGMA
+  quick_check` at ViewModel init before the first reads; on failure it closes+deletes the DB
+  (content is re-syncable) and surfaces a notice on Home. SQLite's journal already rolls back
+  torn writes from a crash/force-stop/reboot, so this is the belt-and-suspenders layer. Every
+  article import (live and package) upserts author+article inside `db.withTransaction {}` so a
+  kill mid-store never leaves a half-written pair. Verified on Redmi 8: force-stop mid-sync and
+  a full device reboot both left the DB intact (70 articles, no reset notice).
+- **Sync author filter** (2026-07-06): Settings "Sync all from" has an ExposedDropdownMenu of
+  subscribed authors (All authors + DB authors by slug→name); passes KEY_AUTHOR to the worker.
+  Live mode with a slug skips the home feed and syncs only that project; local mode filters
+  packages by authorSlug. `startSync(sinceDate, authorSlug)`.
 - **Sync** (live since 2026-07-06): SponsrSyncWorker has two modes. MODE_LIVE (default when
   the SESS cookie exists) runs worker/LiveSync.kt: HttpURLConnection with the WebView session
   cookie, home feed __NEXT_DATA__ `props.pageProps.posts[]` → subscribed projects (deduped by

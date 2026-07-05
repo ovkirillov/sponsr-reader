@@ -2,6 +2,7 @@ package com.sponsr.reader.worker
 
 import android.util.Log
 import android.webkit.CookieManager
+import androidx.room.withTransaction
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonSyntaxException
@@ -61,10 +62,26 @@ class LiveSync(private val db: SponsrDatabase) {
     private val errors = mutableListOf<String>()
     private var authFailed = false
 
-    /** @param sinceDate optional lower bound on post date; posts before it are skipped. */
-    suspend fun run(sinceDate: Date?): Summary {
+    /**
+     * @param sinceDate optional lower bound on post date; posts before it are skipped.
+     * @param authorSlug optional filter: sync only this project (Settings author picker).
+     */
+    suspend fun run(sinceDate: Date?, authorSlug: String? = null): Summary {
         val existingIds = db.articleDao().getAllIds().toMutableSet()
         val today = dateOnlyFormat.format(Date())
+
+        // A single-author run doesn't need the home feed at all — one request less.
+        if (authorSlug != null) {
+            val known = db.authorDao().getAll().find { it.slug == authorSlug }
+            try {
+                syncProject(ProjectRef(authorSlug, known?.name ?: authorSlug), existingIds, sinceDate, today)
+            } catch (e: AuthException) {
+                authFailed = true
+            } catch (e: Exception) {
+                errors.add("$authorSlug: ${short(e)}")
+            }
+            return summary()
+        }
 
         val projects = try {
             fetchSubscribedProjects()
@@ -145,7 +162,8 @@ class LiveSync(private val db: SponsrDatabase) {
         }
     }
 
-    private suspend fun store(a: Extracted, today: String) {
+    private suspend fun store(a: Extracted, today: String) = db.withTransaction {
+        // Author + article land atomically: a process kill mid-store leaves no partial pair
         val authorSlug = a.authorSlug.ifBlank { "unknown" }
         db.authorDao().insertAll(listOf(Author(
             id = authorSlug,
@@ -167,6 +185,7 @@ class LiveSync(private val db: SponsrDatabase) {
             isRemovedLocally = false,
             packageDir = null
         ))
+        Unit
     }
 
     // ------------------------------------------------------------ extraction
