@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
         val autoDownloads by vm.autoDownloads.collectAsState()
         val navHints by vm.navHints.collectAsState()
         val dbNotice by vm.dbNotice.collectAsState()
+        val subscriptions by vm.subscriptions.collectAsState()
 
         NavHost(navController = navController, startDestination = "home") {
 
@@ -122,6 +123,8 @@ class MainActivity : ComponentActivity() {
             }
 
             composable("settings") {
+                // Refresh the subscription list each time Settings opens (1 request when online)
+                LaunchedEffect(Unit) { vm.refreshSubscriptions() }
                 SettingsScreen(
                     onBackClick = { navController.popBackStack() },
                     onCleanup = { cutoffDate -> vm.cleanupOlderThan(cutoffDate) },
@@ -129,7 +132,7 @@ class MainActivity : ComponentActivity() {
                     onLoginClick = { navController.navigate("login") },
                     isLoggedIn = isLoggedIn,
                     syncStatus = syncStatus,
-                    authors = authors.map { it.slug to it.name },
+                    authors = subscriptions,
                     autoDownloads = autoDownloads,
                     onAutoDownloadsChange = { vm.setAutoDownloads(it) },
                     navHints = navHints,

@@ -113,6 +113,18 @@ class LiveSync(private val db: SponsrDatabase) {
 
     private fun summary() = Summary(fetched, imported, skippedExisting, paywalled, errors, authFailed)
 
+    /**
+     * One-shot fetch of the subscribed projects for the Settings author picker
+     * (single home-feed request). Returns empty on auth failure or any error so
+     * the UI can fall back to whatever authors are already in the DB.
+     */
+    suspend fun fetchProjectsForPicker(): List<ProjectRef> = try {
+        fetchSubscribedProjects()
+    } catch (e: Exception) {
+        Log.w(TAG, "Subscription fetch failed", e)
+        emptyList()
+    }
+
     // ------------------------------------------------------------ home / projects
 
     private suspend fun fetchSubscribedProjects(): List<ProjectRef> {

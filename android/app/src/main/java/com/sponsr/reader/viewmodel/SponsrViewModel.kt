@@ -20,7 +20,9 @@ import com.sponsr.reader.data.ReadingProgress
 import com.sponsr.reader.data.SponsrDatabase
 import com.sponsr.reader.data.UserPrefs
 import com.sponsr.reader.ui.login.hasSponsrSession
+import com.sponsr.reader.worker.LiveSync
 import com.sponsr.reader.worker.SponsrSyncWorker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -73,8 +75,15 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
     private val _dbNotice = MutableStateFlow("")
     val dbNotice: StateFlow<String> = _dbNotice.asStateFlow()
 
+    // Subscribed authors for the sync picker: slug to display name.
+    // Sourced from the live session (available right after login, before any sync)
+    // unioned with authors already in the DB, so the filter works on a fresh install.
+    private val _subscriptions = MutableStateFlow<List<Pair<String, String>>>(emptyList())
+    val subscriptions: StateFlow<List<Pair<String, String>>> = _subscriptions.asStateFlow()
+
     init {
         refreshAuthState()
+        refreshSubscriptions()
         // Verify the DB survived any crash/force-stop/reboot before the first reads.
         viewModelScope.launch {
             if (!SponsrDatabase.verifyIntegrity(getApplication())) {
@@ -99,6 +108,27 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
     /** Auth state = presence of the Sponsr SESS cookie; survives app restarts via CookieManager. */
     fun refreshAuthState() {
         _isLoggedIn.value = hasSponsrSession()
+    }
+
+    /**
+     * Rebuild the sync author picker: live subscribed projects (when logged in)
+     * unioned with DB authors, deduped by slug (live title wins), sorted by name.
+     * One HTTP request when online; falls back to DB authors otherwise.
+     */
+    fun refreshSubscriptions() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val dbAuthors = authorDao.getAll().map { it.slug to it.name }
+            val live = if (hasSponsrSession()) {
+                try { LiveSync(db).fetchProjectsForPicker().map { it.slug to it.title } }
+                catch (e: Exception) { emptyList() }
+            } else emptyList()
+            // dbAuthors first so a fresher live title overrides for the same slug
+            _subscriptions.value = (dbAuthors + live)
+                .filter { it.first.isNotBlank() }
+                .associate { it.first to it.second }
+                .toList()
+                .sortedBy { it.second.lowercase() }
+        }
     }
 
     fun startSync(sinceDate: String? = null, authorSlug: String? = null) {
