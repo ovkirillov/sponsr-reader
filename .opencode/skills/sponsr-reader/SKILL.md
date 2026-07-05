@@ -192,7 +192,18 @@ sponsr-reader/
   open. Pages are 0-based internally, 1-based in all UI. Known limitation: kinescope video
   embeds show "Доступ запрещен" offline (referer check) — needs a placeholder link later.
 - **Settings**: Login button opens WebView login screen. Sync-since date filter. Date-based destructive cleanup with confirmation dialog.
-- **Sync**: WorkManager CoroutineWorker reads sample files from external storage, parses HTML with JSoup, inserts into Room with optional date filter.
+- **Sync** (live since 2026-07-06): SponsrSyncWorker has two modes. MODE_LIVE (default when
+  the SESS cookie exists) runs worker/LiveSync.kt: HttpURLConnection with the WebView session
+  cookie, home feed __NEXT_DATA__ `props.pageProps.posts[]` → subscribed projects (deduped by
+  project_id; DB authors as fallback), author page `props.pageProps.posts.list[]` (dict with
+  {total,list,page,limit}; article URL built as sponsr.ru/<slug>/<id>/), article pages parsed
+  like python parse_articles.py (post.text dict first), JSoup-cleaned, upserted. Rate limits:
+  1.2-1.8s sleep before EVERY request, ≤40 requests/run, ≤5 new articles/author/run; paywalled
+  posts are never fetched/stored; 401/403 or /auth/ redirect → "Session expired" failure.
+  MODE_LOCAL = adb-pushed package import (unchanged). Daily periodic auto-sync
+  ("sponsr_auto_sync", NetworkType.CONNECTED, initialDelay 24h!) when Automatic downloads is on;
+  KEEP policy at app start, UPDATE only from the toggle — without the initial delay the first
+  periodic run fires immediately and doubles a manual sync.
 
 ## Current bugs (device test, 2026-05-18)
 

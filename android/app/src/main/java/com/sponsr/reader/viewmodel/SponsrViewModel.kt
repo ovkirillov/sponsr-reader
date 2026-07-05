@@ -3,11 +3,16 @@ package com.sponsr.reader.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.Constraints
 import androidx.work.Data
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import com.sponsr.reader.data.Article
 import com.sponsr.reader.data.Author
 import com.sponsr.reader.data.Bookmark
@@ -20,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -40,6 +46,7 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setAutoDownloads(enabled: Boolean) {
         viewModelScope.launch { userPrefs.setAutoDownloads(enabled) }
+        reconcileAutoSync(enabled, ExistingPeriodicWorkPolicy.UPDATE)
     }
 
     fun setNavHints(enabled: Boolean) {
@@ -71,6 +78,11 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
                 if (infos.firstOrNull()?.state == WorkInfo.State.SUCCEEDED) loadAll()
             }
         }
+        // Reconcile the periodic auto-sync with the current pref on startup.
+        // KEEP: don't reschedule (and thereby trigger) the periodic work on every launch.
+        viewModelScope.launch {
+            reconcileAutoSync(userPrefs.autoDownloads.first(), ExistingPeriodicWorkPolicy.KEEP)
+        }
     }
 
     /** Auth state = presence of the Sponsr SESS cookie; survives app restarts via CookieManager. */
@@ -79,11 +91,40 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun startSync(sinceDate: String? = null) {
+        // Live mode when a Sponsr session is present; otherwise fall back to local packages.
+        val mode = if (hasSponsrSession()) SponsrSyncWorker.MODE_LIVE else SponsrSyncWorker.MODE_LOCAL
         val data = Data.Builder().apply {
+            putString(SponsrSyncWorker.KEY_MODE, mode)
             sinceDate?.let { putString(SponsrSyncWorker.KEY_SINCE_DATE, it) }
         }.build()
         val request = OneTimeWorkRequestBuilder<SponsrSyncWorker>().setInputData(data).build()
         workManager.enqueueUniqueWork(SponsrSyncWorker.WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /** Schedule (or cancel) the daily background live sync to match the auto-downloads pref. */
+    private fun reconcileAutoSync(enabled: Boolean, policy: ExistingPeriodicWorkPolicy) {
+        if (enabled) {
+            val data = Data.Builder()
+                .putString(SponsrSyncWorker.KEY_MODE, SponsrSyncWorker.MODE_LIVE)
+                .build()
+            val request = PeriodicWorkRequestBuilder<SponsrSyncWorker>(24, TimeUnit.HOURS)
+                .setConstraints(
+                    Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                )
+                // first background run a day later — "sync now" is one tap away;
+                // without a delay the first periodic run fires immediately and
+                // doubles a manual sync started at app launch
+                .setInitialDelay(24, TimeUnit.HOURS)
+                .setInputData(data)
+                .build()
+            workManager.enqueueUniquePeriodicWork(
+                SponsrSyncWorker.AUTO_WORK_NAME,
+                policy,
+                request
+            )
+        } else {
+            workManager.cancelUniqueWork(SponsrSyncWorker.AUTO_WORK_NAME)
+        }
     }
 
     private fun describeSync(info: WorkInfo): String = when (info.state) {

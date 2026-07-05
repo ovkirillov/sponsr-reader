@@ -46,6 +46,10 @@ class SponsrSyncWorker(
                 try { dateOnlyFormat.parse(it) } catch (e: Exception) { null }
             }
 
+            if (inputData.getString(KEY_MODE) == MODE_LIVE) {
+                return@withContext runLiveSync(sinceDate)
+            }
+
             val samplesDir = getLatestSamplesDir()
                 ?: return@withContext fail("No samples found. Run the collector with --push-only on the PC.")
 
@@ -131,6 +135,25 @@ class SponsrSyncWorker(
             Log.e(TAG, "Sync failed", e)
             fail("Sync failed: ${e.message ?: e.javaClass.simpleName}")
         }
+    }
+
+    /** Live mode: fetch new articles straight from sponsr.ru using the user's own session. */
+    private suspend fun runLiveSync(sinceDate: Date?): Result {
+        val db = SponsrDatabase.getInstance(applicationContext)
+        val result = LiveSync(db).run(sinceDate)
+
+        if (result.authFailed) {
+            return fail("Session expired — please log in again")
+        }
+        if (result.imported == 0 && result.errors.isNotEmpty()) {
+            return fail("Live sync failed: ${result.errors.first()}")
+        }
+        val message = buildString {
+            append("Live sync: ${result.imported} new articles")
+            if (result.paywalled > 0) append(" (${result.paywalled} paywalled)")
+        }
+        Log.i(TAG, "$message; fetched=${result.fetched}, skippedExisting=${result.skippedExisting}, errors=${result.errors.size}")
+        return Result.success(workDataOf(KEY_MESSAGE to message, KEY_IMPORTED to result.imported))
     }
 
     private enum class ImportResult { IMPORTED, SKIPPED, UNREADABLE }
@@ -226,9 +249,13 @@ class SponsrSyncWorker(
     companion object {
         const val TAG = "SponsrSync"
         const val WORK_NAME = "sponsr_sync"
+        const val AUTO_WORK_NAME = "sponsr_auto_sync"
         const val KEY_SINCE_DATE = "since_date"
         const val KEY_MESSAGE = "message"
         const val KEY_IMPORTED = "imported"
+        const val KEY_MODE = "mode"
+        const val MODE_LIVE = "live"
+        const val MODE_LOCAL = "local"
     }
 }
 

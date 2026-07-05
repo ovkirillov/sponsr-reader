@@ -24,6 +24,9 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE id = :id")
     suspend fun getById(id: String): Article?
 
+    @Query("SELECT id FROM articles")
+    suspend fun getAllIds(): List<String>
+
     @Query("SELECT * FROM articles WHERE authorId = :authorId AND isRemovedLocally = 0 ORDER BY capturedAt DESC")
     suspend fun getByAuthor(authorId: String): List<Article>
 

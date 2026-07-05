@@ -101,7 +101,7 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Sync all from date...", style = MaterialTheme.typography.titleMedium)
-                    Text("Only import articles captured on or after this date.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Sync uses your online session when logged in, and local packages otherwise. Only imports articles on or after this date.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(value = syncSinceDate, onValueChange = { syncSinceDate = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("YYYY-MM-DD") })

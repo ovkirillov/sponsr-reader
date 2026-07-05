@@ -1,0 +1,380 @@
+package com.sponsr.reader.worker
+
+import android.util.Log
+import android.webkit.CookieManager
+import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonSyntaxException
+import com.sponsr.reader.data.Article
+import com.sponsr.reader.data.Author
+import com.sponsr.reader.data.SponsrDatabase
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.random.Random
+
+/**
+ * One live sync run against sponsr.ru using the user's own authenticated session.
+ *
+ * Reads only content the logged-in user is subscribed to; never touches paywalled
+ * bodies (available == false posts are counted and skipped). Conservative rate
+ * limiting and hard caps keep the crawl gentle on the site.
+ *
+ * Extraction mirrors python/parse_articles.py extract()/clean_body(): __NEXT_DATA__
+ * JSON first (post.text dict/JSON-string handling), og:/JSON-LD meta fallbacks.
+ *
+ * Verified __NEXT_DATA__ paths (against samples/sponsr_20260518_014255):
+ *   - Home subscribed projects: props.pageProps.posts[] -> {project_url, project_title,
+ *     project_id}; dedup by project_id. project_url is the slug (e.g. "geonrgru").
+ *   - Author post list: props.pageProps.posts.list[] -> {id, date, title, available};
+ *     project slug from props.pageProps.project.project_url. Article URL is
+ *     https://sponsr.ru/<slug>/<id>/.
+ *   - Article: props.pageProps.post {id,title,date,content_type,image}, .project
+ *     {project_url,project_title}, .available, post.text {text=full body html}.
+ */
+class LiveSync(private val db: SponsrDatabase) {
+
+    data class Summary(
+        val fetched: Int,
+        val imported: Int,
+        val skippedExisting: Int,
+        val paywalled: Int,
+        val errors: List<String>,
+        val authFailed: Boolean
+    )
+
+    data class ProjectRef(val slug: String, val title: String)
+
+    private val gson = Gson()
+    private val dateOnlyFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    private val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+
+    private var requestCount = 0
+    private var fetched = 0
+    private var imported = 0
+    private var skippedExisting = 0
+    private var paywalled = 0
+    private val errors = mutableListOf<String>()
+    private var authFailed = false
+
+    /** @param sinceDate optional lower bound on post date; posts before it are skipped. */
+    suspend fun run(sinceDate: Date?): Summary {
+        val existingIds = db.articleDao().getAllIds().toMutableSet()
+        val today = dateOnlyFormat.format(Date())
+
+        val projects = try {
+            fetchSubscribedProjects()
+        } catch (e: AuthException) {
+            authFailed = true
+            return summary()
+        } catch (e: Exception) {
+            errors.add("home: ${short(e)}")
+            emptyList()
+        }
+
+        // Fall back to authors already known in the DB if the home feed yielded nothing.
+        val targets = if (projects.isNotEmpty()) projects else db.authorDao().getAll()
+            .map { ProjectRef(it.slug, it.name) }
+
+        for (project in targets) {
+            if (authFailed || requestCount >= MAX_REQUESTS) break
+            try {
+                syncProject(project, existingIds, sinceDate, today)
+            } catch (e: AuthException) {
+                authFailed = true
+                break
+            } catch (e: Exception) {
+                errors.add("${project.slug}: ${short(e)}")
+            }
+        }
+        return summary()
+    }
+
+    private fun summary() = Summary(fetched, imported, skippedExisting, paywalled, errors, authFailed)
+
+    // ------------------------------------------------------------ home / projects
+
+    private suspend fun fetchSubscribedProjects(): List<ProjectRef> {
+        val html = httpGet("https://sponsr.ru/")
+        val nd = extractNextData(html) ?: return emptyList()
+        val posts = pageProps(nd)?.getAsJsonArray("posts") ?: return emptyList()
+        val byId = LinkedHashMap<String, ProjectRef>()
+        for (el in posts) {
+            val o = el.asJsonObject
+            val slug = o.optString("project_url") ?: continue
+            val pid = o.optString("project_id") ?: slug
+            val title = o.optString("project_title") ?: slug
+            byId.getOrPut(pid) { ProjectRef(slug, title) }
+        }
+        return byId.values.toList()
+    }
+
+    // ------------------------------------------------------------ per project
+
+    private suspend fun syncProject(project: ProjectRef, existingIds: MutableSet<String>, sinceDate: Date?, today: String) {
+        val authorHtml = httpGet("https://sponsr.ru/${project.slug}/")
+        val nd = extractNextData(authorHtml) ?: return
+        val pp = pageProps(nd) ?: return
+        val slug = pp.getAsJsonObject("project")?.optString("project_url") ?: project.slug
+        val list = pp.getAsJsonObject("posts")?.getAsJsonArray("list") ?: return
+
+        var importedForAuthor = 0
+        for (el in list) {
+            if (authFailed || requestCount >= MAX_REQUESTS) break
+            if (importedForAuthor >= MAX_NEW_PER_AUTHOR) break
+            val post = el.asJsonObject
+            val id = post.optString("id") ?: continue
+            if (id in existingIds) { skippedExisting++; continue }
+            val postDate = parseIsoPrefix(post.optString("date"))
+            if (sinceDate != null && postDate != null && postDate.before(sinceDate)) continue
+
+            val url = "https://sponsr.ru/$slug/$id/"
+            val articleHtml = httpGet(url)
+            fetched++
+            val extracted = extractArticle(articleHtml, url) ?: continue
+            if (!extracted.available) { paywalled++; continue }
+
+            store(extracted, today)
+            existingIds.add(id)
+            imported++
+            importedForAuthor++
+        }
+    }
+
+    private suspend fun store(a: Extracted, today: String) {
+        val authorSlug = a.authorSlug.ifBlank { "unknown" }
+        db.authorDao().insertAll(listOf(Author(
+            id = authorSlug,
+            name = a.authorName.ifBlank { authorSlug },
+            url = a.authorUrl,
+            slug = authorSlug
+        )))
+        // packageDir = null: images stay as absolute media.sponsr.ru URLs and render online.
+        // Offline image caching is a later stage.
+        db.articleDao().insert(Article(
+            id = a.postId,
+            authorId = authorSlug,
+            title = a.title,
+            sourceUrl = a.sourceUrl,
+            publishedAt = a.publishedAt,
+            capturedAt = today,
+            contentHtml = a.contentHtml,
+            plainText = a.plainText,
+            isRemovedLocally = false,
+            packageDir = null
+        ))
+    }
+
+    // ------------------------------------------------------------ extraction
+
+    private data class Extracted(
+        val postId: String,
+        val title: String,
+        val publishedAt: String?,
+        val sourceUrl: String,
+        val authorName: String,
+        val authorUrl: String,
+        val authorSlug: String,
+        val available: Boolean,
+        val contentHtml: String,
+        val plainText: String
+    )
+
+    private fun extractArticle(html: String, sourceUrl: String): Extracted? {
+        val doc = Jsoup.parse(html, sourceUrl)
+        val nd = extractNextData(html)
+        val pp = nd?.let { pageProps(it) }
+
+        var postId: String? = null
+        var title: String? = null
+        var publishedAt: String? = null
+        var authorName: String? = null
+        var authorUrl: String? = null
+        var available = true
+        var bodyHtml = ""
+
+        if (pp != null) {
+            val post = pp.getAsJsonObject("post")
+            postId = post?.optString("id")
+            title = post?.optString("title")
+            publishedAt = post?.optString("date")
+            val project = pp.getAsJsonObject("project")
+            authorName = project?.optString("project_title")
+            authorUrl = project?.optString("project_url")
+            available = !(pp.has("available") && !pp.get("available").isJsonNull && !pp.get("available").asBoolean)
+
+            // post.text is {post_id,text,...} (dict) or a JSON string of the same shape;
+            // .text holds the COMPLETE body html incl. video embeds (primary source).
+            bodyHtml = extractBodyFromPostText(post?.get("text"))
+            if (bodyHtml.isBlank()) {
+                pp.getAsJsonArray("formatedBreakPost")?.let { chunks ->
+                    bodyHtml = chunks.filter { it.isJsonPrimitive }.joinToString("") { it.asString }
+                }
+            }
+        }
+
+        // Meta fallbacks
+        if (postId.isNullOrBlank() && metaContent(doc, "og:type") != "article") return null
+        if (title.isNullOrBlank()) metaContent(doc, "og:title")?.let { title = it.split(" | ").first().trim() }
+        if (publishedAt.isNullOrBlank()) publishedAt = metaContent(doc, "article:published_time")
+
+        if (authorName.isNullOrBlank() || authorUrl.isNullOrBlank()) {
+            for (script in doc.select("script[type=application/ld+json]")) {
+                val ld = try { gson.fromJson(script.data(), JsonObject::class.java) } catch (e: Exception) { null } ?: continue
+                if (ld.optString("@type") == "BlogPosting") {
+                    val author = ld.getAsJsonObject("author")
+                    if (authorName.isNullOrBlank()) authorName = author?.optString("name")
+                    if (authorUrl.isNullOrBlank()) authorUrl = author?.optString("url")
+                }
+            }
+        }
+
+        if (postId.isNullOrBlank()) {
+            postId = Regex("""sponsr\.ru/[a-z0-9_-]+/(\d+)""").find(sourceUrl)?.groupValues?.get(1)
+        }
+        if (postId.isNullOrBlank() || title.isNullOrBlank()) return null
+
+        val resolvedAuthorUrl = when {
+            authorUrl.isNullOrBlank() -> ""
+            authorUrl!!.startsWith("http") -> authorUrl!!
+            else -> "https://sponsr.ru/${authorUrl!!.trim('/')}/"
+        }
+        val authorSlug = if (resolvedAuthorUrl.isNotBlank()) urlSlug(resolvedAuthorUrl) else ""
+
+        if (!available) {
+            return Extracted(postId!!, title!!, publishedAt, sourceUrl,
+                authorName ?: "", resolvedAuthorUrl, authorSlug, available = false,
+                contentHtml = "", plainText = "")
+        }
+
+        val cleaned = cleanBody(bodyHtml)
+        return Extracted(
+            postId = postId!!,
+            title = title!!,
+            publishedAt = publishedAt,
+            sourceUrl = sourceUrl,
+            authorName = authorName ?: "",
+            authorUrl = resolvedAuthorUrl,
+            authorSlug = authorSlug,
+            available = true,
+            contentHtml = cleaned.body()?.html() ?: "",
+            plainText = cleaned.body()?.text() ?: ""
+        )
+    }
+
+    private fun extractBodyFromPostText(text: com.google.gson.JsonElement?): String {
+        if (text == null || text.isJsonNull) return ""
+        val obj: JsonObject? = when {
+            text.isJsonObject -> text.asJsonObject
+            text.isJsonPrimitive && text.asJsonPrimitive.isString -> {
+                val s = text.asString
+                if (s.isBlank()) null else try {
+                    gson.fromJson(s, JsonObject::class.java)
+                } catch (e: JsonSyntaxException) { null }
+            }
+            else -> null
+        }
+        return obj?.optString("text")?.takeIf { it.isNotBlank() } ?: ""
+    }
+
+    /** Sanitize body html like python clean_body(): strip scripts/handlers, absolutize media, replace video iframes. */
+    private fun cleanBody(bodyHtml: String): org.jsoup.nodes.Document {
+        val doc = Jsoup.parseBodyFragment(bodyHtml)
+        doc.select("script, style, link, noscript, form, input, button").remove()
+        for (iframe in doc.select("iframe")) {
+            val src = iframe.attr("src")
+            val para = Element("p").addClass("video-link")
+            para.appendChild(Element("a").attr("href", src).text("▶ Watch video online"))
+            val wrapper = iframe.parents().firstOrNull { it.tagName() == "div" && it.hasClass("post-video") }
+            (wrapper ?: iframe).replaceWith(para)
+        }
+        for (tag in doc.allElements) {
+            for (attr in tag.attributes().map { it.key }) {
+                if (attr.startsWith("on") || attr == "contenteditable") tag.removeAttr(attr)
+            }
+        }
+        for (img in doc.select("img[src]")) {
+            val src = img.attr("src")
+            if (!src.startsWith("http://") && !src.startsWith("https://") && !src.startsWith("data:")) {
+                img.attr("src", "https://media.sponsr.ru/" + src.trimStart('/'))
+            }
+        }
+        return doc
+    }
+
+    // ------------------------------------------------------------ http
+
+    private class AuthException : Exception()
+
+    private fun httpGet(urlStr: String): String {
+        // Rate limit: pause BEFORE every request to stay gentle on the site.
+        Thread.sleep(RATE_LIMIT_MS + Random.nextLong(0, RATE_JITTER_MS))
+        requestCount++
+
+        val conn = URL(urlStr).openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = true
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 15_000
+        conn.setRequestProperty("User-Agent",
+            "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36")
+        conn.setRequestProperty("Accept", "text/html")
+        CookieManager.getInstance().getCookie("https://sponsr.ru")?.let {
+            conn.setRequestProperty("Cookie", it)
+        }
+        try {
+            val code = conn.responseCode
+            if (code == 401 || code == 403) throw AuthException()
+            // A login redirect on the home page means the session is dead.
+            val finalUrl = conn.url.toString()
+            if (finalUrl.contains("/auth/")) throw AuthException()
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            return stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    private fun extractNextData(html: String): JsonObject? {
+        val m = NEXT_DATA_RE.find(html) ?: return null
+        return try { gson.fromJson(m.groupValues[1], JsonObject::class.java) } catch (e: Exception) { null }
+    }
+
+    private fun pageProps(nextData: JsonObject): JsonObject? =
+        nextData.getAsJsonObject("props")?.getAsJsonObject("pageProps")
+
+    private fun metaContent(doc: org.jsoup.nodes.Document, property: String): String? =
+        doc.selectFirst("meta[property=$property]")?.attr("content")?.ifBlank { null }
+
+    private fun parseIsoPrefix(iso: String?): Date? {
+        if (iso.isNullOrBlank()) return null
+        return try { isoFormat.parse(iso.take(19)) } catch (e: Exception) { null }
+    }
+
+    private fun urlSlug(url: String): String =
+        url.trimEnd('/').substringAfterLast("/").take(120)
+
+    private fun short(e: Exception): String = e.message ?: e.javaClass.simpleName
+
+    private fun JsonObject.optString(key: String): String? {
+        val el = get(key) ?: return null
+        return if (el.isJsonNull || !el.isJsonPrimitive) null else el.asString.ifBlank { null }
+    }
+
+    companion object {
+        const val TAG = "SponsrLiveSync"
+        private const val MAX_REQUESTS = 40
+        private const val MAX_NEW_PER_AUTHOR = 5
+        private const val RATE_LIMIT_MS = 1200L
+        private const val RATE_JITTER_MS = 600L
+        private val NEXT_DATA_RE = Regex(
+            """<script id="__NEXT_DATA__" type="application/json"[^>]*>(.*?)</script>""",
+            RegexOption.DOT_MATCHES_ALL
+        )
+    }
+}
