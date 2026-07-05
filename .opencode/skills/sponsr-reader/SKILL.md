@@ -201,8 +201,8 @@ sponsr-reader/
 | B1 | Home | "Authorized" chip does not reflect actual auth state | HIGH | **FIXED 2026-07-03** |
 | B2 | Settings → Login | WebView does not auto-close after login (Captcha not always triggered) | MEDIUM | **FIXED 2026-07-03** |
 | B3 | Settings → Sync | Sync does nothing — no samples pushed to device | HIGH | **FIXED 2026-07-03** |
-| B4 | Settings | "Automatic downloads" switch not wired to storage | LOW | open |
-| B5 | Settings | "Page navigation hints" switch not wired to storage | LOW | open |
+| B4 | Settings | "Automatic downloads" switch not wired to storage | LOW | **FIXED 2026-07-06** (DataStore) |
+| B5 | Settings | "Page navigation hints" switch not wired to storage | LOW | **FIXED 2026-07-06** (DataStore; gates reader tap tints + nav hints) |
 
 ## Auth implementation (B1/B2 fixes)
 

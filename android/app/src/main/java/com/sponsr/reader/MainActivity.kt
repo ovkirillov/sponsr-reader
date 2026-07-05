@@ -49,6 +49,8 @@ class MainActivity : ComponentActivity() {
         val bookmarks by vm.bookmarks.collectAsState()
         val isLoggedIn by vm.isLoggedIn.collectAsState()
         val syncStatus by vm.syncStatus.collectAsState()
+        val autoDownloads by vm.autoDownloads.collectAsState()
+        val navHints by vm.navHints.collectAsState()
 
         LaunchedEffect(Unit) { vm.loadAll() }
 
@@ -90,18 +92,22 @@ class MainActivity : ComponentActivity() {
                     articles = items,
                     onArticleClick = { navController.navigate("reader/$it") },
                     onArticleLongClick = { artId -> vm.removeArticleLocally(artId) },
+                    onRestoreArticle = { artId -> vm.restoreArticleLocally(artId) },
                     onBackClick = { navController.popBackStack() }
                 )
             }
 
             composable("bookmarks") {
                 val items = bookmarks.map { bm ->
+                    val article = articles.find { it.id == bm.articleId }
                     BookmarkItem(
                         id = bm.id,
                         textPreview = bm.text.take(60),
                         author = "",
-                        articleTitle = bm.articleId,
+                        // Real article title; fall back to raw id (ORPHAN) when the article is gone
+                        articleTitle = article?.title ?: bm.articleId,
                         pageNumber = bm.pageNumber + 1,
+                        type = bm.type,
                         typeLabel = bm.type.name.take(4),
                         statusLabel = if (bm.note != null) "has note" else "kept locally"
                     )
@@ -123,7 +129,11 @@ class MainActivity : ComponentActivity() {
                     onSyncSince = { sinceDate -> vm.startSync(sinceDate) },
                     onLoginClick = { navController.navigate("login") },
                     isLoggedIn = isLoggedIn,
-                    syncStatus = syncStatus
+                    syncStatus = syncStatus,
+                    autoDownloads = autoDownloads,
+                    onAutoDownloadsChange = { vm.setAutoDownloads(it) },
+                    navHints = navHints,
+                    onNavHintsChange = { vm.setNavHints(it) }
                 )
             }
 
@@ -169,6 +179,7 @@ class MainActivity : ComponentActivity() {
                         articleHtml = art.contentHtml,
                         packageDir = art.packageDir,
                         initialPage = progress?.currentPage ?: 0,
+                        showHints = navHints,
                         onBackClick = { navController.popBackStack() },
                         onProgressChange = { page, total -> vm.saveProgress(art.id, page, total) },
                         onAddBookmark = { page ->

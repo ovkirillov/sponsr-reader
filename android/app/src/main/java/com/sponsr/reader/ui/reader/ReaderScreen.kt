@@ -42,6 +42,7 @@ fun ReaderScreen(
     articleHtml: String,
     packageDir: String? = null,
     initialPage: Int = 0,
+    showHints: Boolean = true,
     onBackClick: () -> Unit,
     onProgressChange: (currentPage: Int, totalPages: Int) -> Unit,
     onAddBookmark: (page: Int) -> Unit
@@ -54,9 +55,15 @@ fun ReaderScreen(
     var webView by remember { mutableStateOf<WebView?>(null) }
     val baseUrl = packageDir?.let { "file://$it/" } ?: "https://sponsr.ru"
 
-    fun showHint(text: String) {
+    // Always shows (used for explicit action confirmation, e.g. bookmarking)
+    fun showToast(text: String) {
         hintText = text
         scope.launch { delay(600); hintText = "" }
+    }
+
+    // Page-navigation hints — suppressed when the user disables navigation hints
+    fun showHint(text: String) {
+        if (showHints) showToast(text)
     }
 
     fun goToPage(page: Int) {
@@ -172,7 +179,7 @@ fun ReaderScreen(
                     .fillMaxHeight(0.28f)
                     .align(Alignment.TopCenter)
                     .clickable(interactionSource = topSource, indication = null) { turnPage(-1, "Previous page") }
-            ) { if (topPressed) Box(Modifier.fillMaxSize().background(Color(0x407257D8))) }
+            ) { if (showHints && topPressed) Box(Modifier.fillMaxSize().background(Color(0x407257D8))) }
 
             val midSource = remember { MutableInteractionSource() }
             val midPressed by midSource.collectIsPressedAsState()
@@ -182,7 +189,7 @@ fun ReaderScreen(
                     .fillMaxHeight(0.42f)
                     .align(Alignment.Center)
                     .clickable(interactionSource = midSource, indication = null) { turnPage(1, "Next page") }
-            ) { if (midPressed) Box(Modifier.fillMaxSize().background(Color(0x407257D8))) }
+            ) { if (showHints && midPressed) Box(Modifier.fillMaxSize().background(Color(0x407257D8))) }
 
             val botSource = remember { MutableInteractionSource() }
             val botPressed by botSource.collectIsPressedAsState()
@@ -192,7 +199,7 @@ fun ReaderScreen(
                     .height(86.dp)
                     .align(Alignment.BottomCenter)
                     .clickable(interactionSource = botSource, indication = null) { showMenu = !showMenu }
-            ) { if (botPressed) Box(Modifier.fillMaxSize().background(Color(0x40277A54))) }
+            ) { if (showHints && botPressed) Box(Modifier.fillMaxSize().background(Color(0x40277A54))) }
 
             AnimatedVisibility(
                 visible = hintText.isNotEmpty(),
@@ -219,7 +226,7 @@ fun ReaderScreen(
                         TextButton(onClick = {
                             onAddBookmark(currentPage)
                             showMenu = false
-                            showHint("Bookmarked page ${currentPage + 1}")
+                            showToast("Bookmarked page ${currentPage + 1}")
                         }) { Text("Mark") }
                         TextButton(onClick = { showMenu = false }) { Text("Text") }
                         TextButton(onClick = {

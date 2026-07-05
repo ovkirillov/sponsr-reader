@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.sponsr.reader.data.BookmarkType
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -16,8 +17,17 @@ fun BookmarksScreen(
     onBookmarkLongClick: (Long) -> Unit,
     onBackClick: () -> Unit
 ) {
+    // Filter label -> the BookmarkType it shows
+    val filters = listOf(
+        "Highlights" to BookmarkType.HIGHLIGHT,
+        "Bookmarks" to BookmarkType.BOOKMARK,
+        "Notes" to BookmarkType.NOTE
+    )
     var selectedFilter by remember { mutableStateOf("Highlights") }
     var showDeleteDialog by remember { mutableStateOf<Long?>(null) }
+
+    val selectedType = filters.first { it.first == selectedFilter }.second
+    val visibleBookmarks = bookmarks.filter { it.type == selectedType }
 
     Scaffold(
         topBar = {
@@ -45,11 +55,11 @@ fun BookmarksScreen(
             Spacer(Modifier.height(8.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Highlights", "Bookmarks", "Notes").forEach { filter ->
+                filters.forEach { (label, _) ->
                     FilterChip(
-                        onClick = { selectedFilter = filter },
-                        selected = selectedFilter == filter,
-                        label = { Text(filter) }
+                        onClick = { selectedFilter = label },
+                        selected = selectedFilter == label,
+                        label = { Text(label) }
                     )
                 }
             }
@@ -58,7 +68,7 @@ fun BookmarksScreen(
 
             Card {
                 Column {
-                    bookmarks.forEach { bm ->
+                    visibleBookmarks.forEach { bm ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -110,6 +120,7 @@ data class BookmarkItem(
     val author: String,
     val articleTitle: String,
     val pageNumber: Int,
+    val type: BookmarkType,
     val typeLabel: String,
     val statusLabel: String
 )

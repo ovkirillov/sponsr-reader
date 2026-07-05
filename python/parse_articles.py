@@ -214,6 +214,17 @@ def clean_body(body_html: str) -> BeautifulSoup:
     soup = BeautifulSoup(body_html, "lxml")
     for tag in soup.find_all(STRIP_TAGS):
         tag.decompose()
+    # Video iframes (kinescope etc.) render "Access denied" offline (referer check);
+    # swap each for a plain link to the embed URL. Unwrap the post-video wrapper too.
+    for iframe in soup.find_all("iframe"):
+        src = iframe.get("src") or ""
+        para = soup.new_tag("p")
+        para["class"] = "video-link"
+        anchor = soup.new_tag("a", href=src)
+        anchor.string = "▶ Watch video online"
+        para.append(anchor)
+        wrapper = iframe.find_parent("div", class_="post-video")
+        (wrapper or iframe).replace_with(para)
     for tag in soup.find_all(True):
         for attr in list(tag.attrs):
             if STRIP_ATTR_RE.match(attr) or attr == "contenteditable":

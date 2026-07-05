@@ -8,6 +8,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+// 4 two-line rows always fit above the pagination controls on small phones (design: no scrolling)
+private const val PAGE_SIZE = 4
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -15,8 +19,19 @@ fun ArticlesScreen(
     articles: List<ArticleListItem>,
     onArticleClick: (String) -> Unit,
     onArticleLongClick: (String) -> Unit,
+    onRestoreArticle: (String) -> Unit,
     onBackClick: () -> Unit
 ) {
+    var currentPage by remember { mutableStateOf(0) }
+    var showRemoveDialog by remember { mutableStateOf<String?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val pageCount = if (articles.isEmpty()) 1 else (articles.size + PAGE_SIZE - 1) / PAGE_SIZE
+    // Keep the page in range if the list shrinks (e.g. after a removal)
+    if (currentPage > pageCount - 1) currentPage = pageCount - 1
+    val pageItems = articles.drop(currentPage * PAGE_SIZE).take(PAGE_SIZE)
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -24,7 +39,8 @@ fun ArticlesScreen(
                 navigationIcon = { TextButton(onClick = onBackClick) { Text("‹") } },
                 actions = { Text("⇅", style = MaterialTheme.typography.titleLarge) }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -50,26 +66,36 @@ fun ArticlesScreen(
 
             Spacer(Modifier.height(8.dp))
 
+            // The Box (not the Card) is weighted so the card keeps its natural height
+            // and the pagination row stays pinned at the bottom
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Card {
                 Column {
-                    articles.forEach { item ->
+                    pageItems.forEach { item ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .combinedClickable(
                                     onClick = { onArticleClick(item.id) },
-                                    onLongClick = { onArticleLongClick(item.id) }
+                                    onLongClick = { showRemoveDialog = item.id }
                                 )
-                                .padding(16.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(item.title, style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    item.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 2,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
                                 Text(
                                     "${item.author} · ${item.date}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                 )
                             }
                             SuggestionChip(
@@ -80,16 +106,53 @@ fun ArticlesScreen(
                     }
                 }
             }
-
-            Spacer(Modifier.weight(1f))
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = {}) { Text("‹ Previous article page") }
-                TextButton(onClick = {}) { Text("Next article page ›") }
+                TextButton(
+                    onClick = { if (currentPage > 0) currentPage-- },
+                    enabled = currentPage > 0
+                ) { Text("‹ Previous article page") }
+                Text(
+                    "page ${currentPage + 1}/$pageCount",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(
+                    onClick = { if (currentPage < pageCount - 1) currentPage++ },
+                    enabled = currentPage < pageCount - 1
+                ) { Text("Next article page ›") }
             }
+        }
+
+        showRemoveDialog?.let { articleId ->
+            AlertDialog(
+                onDismissRequest = { showRemoveDialog = null },
+                title = { Text("Remove article") },
+                text = { Text("Remove this article from local storage?") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showRemoveDialog = null
+                        onArticleLongClick(articleId)
+                        scope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                message = "Article removed",
+                                actionLabel = "Undo"
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                onRestoreArticle(articleId)
+                            }
+                        }
+                    }) { Text("Remove") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showRemoveDialog = null }) { Text("Cancel") }
+                }
+            )
         }
     }
 }

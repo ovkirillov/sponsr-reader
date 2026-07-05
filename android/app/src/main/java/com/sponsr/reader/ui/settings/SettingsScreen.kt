@@ -17,7 +17,11 @@ fun SettingsScreen(
     onSyncSince: (String) -> Unit,
     onLoginClick: () -> Unit,
     isLoggedIn: Boolean,
-    syncStatus: String
+    syncStatus: String,
+    autoDownloads: Boolean,
+    onAutoDownloadsChange: (Boolean) -> Unit,
+    navHints: Boolean,
+    onNavHintsChange: (Boolean) -> Unit
 ) {
     var cleanupDate by remember { mutableStateOf("2026-01-01") }
     var syncSinceDate by remember { mutableStateOf("2026-05-01") }
@@ -85,11 +89,11 @@ fun SettingsScreen(
             SettingRow("Display profile", "LCD / OLED / Kaleido 3") { Text("▣") }
 
             SettingRow("Automatic downloads", "Required: all new articles saved locally") {
-                Switch(checked = true, onCheckedChange = {})
+                Switch(checked = autoDownloads, onCheckedChange = onAutoDownloadsChange)
             }
 
             SettingRow("Page navigation hints", "Show temporary tap-zone overlays") {
-                Switch(checked = true, onCheckedChange = {})
+                Switch(checked = navHints, onCheckedChange = onNavHintsChange)
             }
 
             Card(

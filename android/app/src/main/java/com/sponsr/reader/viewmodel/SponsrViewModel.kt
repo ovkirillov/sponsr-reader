@@ -13,6 +13,7 @@ import com.sponsr.reader.data.Author
 import com.sponsr.reader.data.Bookmark
 import com.sponsr.reader.data.ReadingProgress
 import com.sponsr.reader.data.SponsrDatabase
+import com.sponsr.reader.data.UserPrefs
 import com.sponsr.reader.ui.login.hasSponsrSession
 import com.sponsr.reader.worker.SponsrSyncWorker
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,20 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
     private val bookmarkDao = db.bookmarkDao()
     private val progressDao = db.readingProgressDao()
     private val workManager = WorkManager.getInstance(application)
+    private val userPrefs = UserPrefs(application)
+
+    val autoDownloads: StateFlow<Boolean> =
+        userPrefs.autoDownloads.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val navHints: StateFlow<Boolean> =
+        userPrefs.navHints.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setAutoDownloads(enabled: Boolean) {
+        viewModelScope.launch { userPrefs.setAutoDownloads(enabled) }
+    }
+
+    fun setNavHints(enabled: Boolean) {
+        viewModelScope.launch { userPrefs.setNavHints(enabled) }
+    }
 
     private val _articles = MutableStateFlow<List<Article>>(emptyList())
     val articles: StateFlow<List<Article>> = _articles.asStateFlow()
@@ -128,6 +143,13 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
     fun removeArticleLocally(articleId: String) {
         viewModelScope.launch {
             articleDao.markRemovedLocally(articleId)
+            loadArticles()
+        }
+    }
+
+    fun restoreArticleLocally(articleId: String) {
+        viewModelScope.launch {
+            articleDao.restoreLocally(articleId)
             loadArticles()
         }
     }

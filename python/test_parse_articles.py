@@ -127,6 +127,14 @@ class TestKnownArticle:
         assert "kinescope" in article.body_html
         assert "Bharat Small Reactors" in article.body_html
 
+    def test_video_iframe_becomes_link(self, article: ParsedArticle):
+        # Offline the iframe is replaced by a video-link anchor pointing at the embed
+        html = body_fragment(clean_body(article.body_html))
+        assert "<iframe" not in html.lower()
+        assert 'class="video-link"' in html
+        assert "kinescope.io" in html
+        assert "▶ Watch video online" in html
+
 
 class TestCleaning:
     def test_no_scripts_or_handlers_survive(self):
@@ -142,6 +150,23 @@ class TestCleaning:
             html = body_fragment(clean_body(a.body_html))
             assert "Уровни подписки" not in html, a.post_id
             assert "__NEXT_DATA__" not in html, a.post_id
+
+    def test_no_iframes_survive(self):
+        # Video iframes render "Access denied" offline; parser swaps them for links
+        for a in ACCESSIBLE:
+            html = body_fragment(clean_body(a.body_html))
+            assert "<iframe" not in html.lower(), a.post_id
+
+    def test_video_iframe_replaced_with_link(self):
+        soup = clean_body(
+            '<div class="post-video" contenteditable="false">'
+            '<iframe src="https://kinescope.io/xyz"></iframe></div>'
+        )
+        html = body_fragment(soup)
+        assert "<iframe" not in html.lower()
+        assert "post-video" not in html
+        assert 'class="video-link"' in html
+        assert 'href="https://kinescope.io/xyz"' in html
 
     def test_relative_image_srcs_absolutized(self):
         soup = clean_body('<p>x</p><img src="/images/a/b.jpg">')
@@ -182,3 +207,9 @@ class TestPackages:
             cover = record.get("cover_image") or ""
             if cover.startswith("assets/"):
                 assert pkg.joinpath(cover).is_file(), pkg.name
+            assert "<iframe" not in content.lower(), pkg.name
+
+    def test_video_article_content_has_video_link(self, parsed_root: Path):
+        content = parsed_root.joinpath("155138", "content.html").read_text(encoding="utf-8")
+        assert 'class="video-link"' in content
+        assert "kinescope.io" in content

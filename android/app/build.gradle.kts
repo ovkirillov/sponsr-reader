@@ -77,4 +77,7 @@ dependencies {
 
     // JSON
     implementation("com.google.code.gson:gson:2.11.0")
+
+    // DataStore (user preferences)
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
 }

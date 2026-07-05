@@ -30,6 +30,9 @@ interface ArticleDao {
     @Query("UPDATE articles SET isRemovedLocally = 1 WHERE id = :id")
     suspend fun markRemovedLocally(id: String)
 
+    @Query("UPDATE articles SET isRemovedLocally = 0 WHERE id = :id")
+    suspend fun restoreLocally(id: String)
+
     @Query("DELETE FROM articles WHERE capturedAt < :cutoffDate")
     suspend fun deleteOlderThan(cutoffDate: String)
 
