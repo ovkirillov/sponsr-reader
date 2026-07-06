@@ -54,6 +54,8 @@ fun ReaderScreen(
     var hintText by remember { mutableStateOf("") }
     var currentPage by remember { mutableStateOf(initialPage) }
     var totalPages by remember { mutableStateOf(1) }
+    // Guards the saved page: don't persist (or let reflow re-restore) until the user turns a page.
+    var userTurned by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var webView by remember { mutableStateOf<WebView?>(null) }
     val baseUrl = packageDir?.let { "file://$it/" } ?: "https://sponsr.ru"
@@ -73,6 +75,17 @@ fun ReaderScreen(
         webView?.evaluateJavascript("goTo($page)", null)
     }
 
+    /** Restore the saved page WITHOUT saving — never clobber stored progress on open. */
+    fun applyRestore() {
+        webView?.evaluateJavascript("pages()") { value ->
+            val total = value?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            totalPages = total
+            val page = initialPage.coerceIn(0, total - 1)
+            currentPage = page
+            webView?.evaluateJavascript("goTo($page)", null)
+        }
+    }
+
     /** Re-read page count (images may load late and reflow columns), then run [then]. */
     fun refreshPages(then: (Int) -> Unit = {}) {
         webView?.evaluateJavascript("pages()") { value ->
@@ -90,6 +103,7 @@ fun ReaderScreen(
                 target < 0 -> showHint(s.hintFirstPage)
                 target > total - 1 -> showHint(s.hintLastPage)
                 else -> {
+                    userTurned = true
                     currentPage = target
                     goToPage(target)
                     showHint(hint)
@@ -105,10 +119,9 @@ fun ReaderScreen(
     val realign = remember { arrayOf({}) }
     SideEffect {
         realign[0] = {
-            refreshPages { total ->
-                goToPage(currentPage)
-                onProgressChange(currentPage, total)
-            }
+            // After a turn, keep the reader on the current page across a rotation reflow.
+            // Before any turn, re-apply the saved page (late image reflow changes page count).
+            if (userTurned) refreshPages { goToPage(currentPage) } else applyRestore()
         }
     }
 
@@ -158,14 +171,12 @@ fun ReaderScreen(
                         webViewClient = object : WebViewClient() {
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 webView = view
-                                // restore position once layout is ready
-                                view?.evaluateJavascript("pages()") { value ->
-                                    val total = value?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-                                    totalPages = total
-                                    val page = initialPage.coerceIn(0, total - 1)
-                                    currentPage = page
-                                    if (page > 0) view.evaluateJavascript("goTo($page)", null)
-                                    onProgressChange(page, total)
+                                // Restore the saved page. Columns may still reflow as remote
+                                // images load, so re-apply a few times until the user navigates
+                                // — and never save during restore (that clobbered progress with 0).
+                                applyRestore()
+                                for (d in longArrayOf(300L, 900L, 1800L)) {
+                                    view?.postDelayed({ if (!userTurned) applyRestore() }, d)
                                 }
                             }
                         }

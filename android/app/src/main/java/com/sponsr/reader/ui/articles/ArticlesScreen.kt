@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -28,9 +29,10 @@ fun ArticlesScreen(
     onBackClick: () -> Unit
 ) {
     val s = LocalStrings.current
-    var currentPage by remember { mutableStateOf(0) }
-    var unreadOnly by remember { mutableStateOf(false) }
-    var newestFirst by remember { mutableStateOf(true) }
+    // rememberSaveable so the scroll page + filters survive opening an article and coming back
+    var currentPage by rememberSaveable { mutableStateOf(0) }
+    var unreadOnly by rememberSaveable { mutableStateOf(false) }
+    var newestFirst by rememberSaveable { mutableStateOf(true) }
     var showRemoveDialog by remember { mutableStateOf<String?>(null) }
     var showDateDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
