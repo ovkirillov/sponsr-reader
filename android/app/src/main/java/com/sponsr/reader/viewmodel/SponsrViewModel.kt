@@ -64,6 +64,10 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
     private val _bookmarks = MutableStateFlow<List<Bookmark>>(emptyList())
     val bookmarks: StateFlow<List<Bookmark>> = _bookmarks.asStateFlow()
 
+    // articleId -> reading progress percent (0..100); absent = never opened.
+    private val _readProgress = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val readProgress: StateFlow<Map<String, Int>> = _readProgress.asStateFlow()
+
     private val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
 
@@ -184,6 +188,7 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
             _articles.value = articleDao.getAllLocal()
             _authors.value = authorDao.getAll()
             _bookmarks.value = bookmarkDao.getAll()
+            _readProgress.value = progressDao.getAll().associate { it.articleId to it.progressPercent }
         }
     }
 
@@ -245,12 +250,15 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun saveProgress(articleId: String, page: Int, total: Int) {
+        val percent = if (total > 0) ((page + 1) * 100 / total) else 0
+        // keep the in-memory read map current so the list shows the mark on back-nav
+        _readProgress.value = _readProgress.value + (articleId to percent)
         viewModelScope.launch {
             progressDao.upsert(ReadingProgress(
                 articleId = articleId,
                 currentPage = page,
                 totalPages = total,
-                progressPercent = if (total > 0) ((page + 1) * 100 / total) else 0,
+                progressPercent = percent,
                 lastReadAt = nowIso()
             ))
         }

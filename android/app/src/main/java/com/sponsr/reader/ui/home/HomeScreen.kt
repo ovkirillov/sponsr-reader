@@ -95,7 +95,8 @@ fun HomeScreen(
             }
 
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Subscription updates", style = MaterialTheme.typography.titleMedium)
@@ -120,7 +121,7 @@ fun HomeScreen(
 
             Text("Recently read", style = MaterialTheme.typography.titleMedium)
 
-            Card {
+            Card(elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
                 Column {
                     recentlyRead.forEach { (title, meta) ->
                         Row(

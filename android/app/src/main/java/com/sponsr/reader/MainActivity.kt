@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
         val navHints by vm.navHints.collectAsState()
         val dbNotice by vm.dbNotice.collectAsState()
         val subscriptions by vm.subscriptions.collectAsState()
+        val readProgress by vm.readProgress.collectAsState()
 
         NavHost(navController = navController, startDestination = "home") {
 
@@ -80,12 +81,18 @@ class MainActivity : ComponentActivity() {
             composable("articles") {
                 val items = articles.map { art ->
                     val author = authors.find { it.id == art.authorId }
+                    val pct = readProgress[art.id]
                     ArticleListItem(
                         id = art.id,
                         title = art.title,
                         author = author?.name ?: "?",
                         date = (art.publishedAt ?: art.capturedAt).take(10),
-                        isLocal = !art.isRemovedLocally
+                        isLocal = !art.isRemovedLocally,
+                        readLabel = when {
+                            pct == null -> null
+                            pct >= 90 -> "read"
+                            else -> "reading"
+                        }
                     )
                 }
                 ArticlesScreen(

@@ -13,6 +13,9 @@ interface ReadingProgressDao {
     @Query("SELECT * FROM reading_progress WHERE articleId = :articleId")
     suspend fun getByArticle(articleId: String): ReadingProgress?
 
+    @Query("SELECT * FROM reading_progress")
+    suspend fun getAll(): List<ReadingProgress>
+
     @Query("DELETE FROM reading_progress WHERE lastReadAt < :cutoffDate")
     suspend fun deleteOlderThan(cutoffDate: String)
 }

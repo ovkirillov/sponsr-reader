@@ -54,6 +54,7 @@ class LiveSync(private val db: SponsrDatabase) {
     private val dateOnlyFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     private val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
 
+    private var maxRequests = MAX_REQUESTS
     private var requestCount = 0
     private var fetched = 0
     private var imported = 0
@@ -71,10 +72,13 @@ class LiveSync(private val db: SponsrDatabase) {
         val today = dateOnlyFormat.format(Date())
 
         // A single-author run doesn't need the home feed at all — one request less.
+        // It's an explicit "sync this author from date", so lift the gentle 5-post
+        // cap and page through the author's list back to sinceDate.
         if (authorSlug != null) {
+            maxRequests = MAX_REQUESTS_TARGETED
             val known = db.authorDao().getAll().find { it.slug == authorSlug }
             try {
-                syncProject(ProjectRef(authorSlug, known?.name ?: authorSlug), existingIds, sinceDate, today)
+                syncProject(ProjectRef(authorSlug, known?.name ?: authorSlug), existingIds, sinceDate, today, targeted = true)
             } catch (e: AuthException) {
                 authFailed = true
             } catch (e: Exception) {
@@ -98,7 +102,7 @@ class LiveSync(private val db: SponsrDatabase) {
             .map { ProjectRef(it.slug, it.name) }
 
         for (project in targets) {
-            if (authFailed || requestCount >= MAX_REQUESTS) break
+            if (authFailed || requestCount >= maxRequests) break
             try {
                 syncProject(project, existingIds, sinceDate, today)
             } catch (e: AuthException) {
@@ -144,33 +148,52 @@ class LiveSync(private val db: SponsrDatabase) {
 
     // ------------------------------------------------------------ per project
 
-    private suspend fun syncProject(project: ProjectRef, existingIds: MutableSet<String>, sinceDate: Date?, today: String) {
-        val authorHtml = httpGet("https://sponsr.ru/${project.slug}/")
-        val nd = extractNextData(authorHtml) ?: return
-        val pp = pageProps(nd) ?: return
-        val slug = pp.getAsJsonObject("project")?.optString("project_url") ?: project.slug
-        val list = pp.getAsJsonObject("posts")?.getAsJsonArray("list") ?: return
-
+    private suspend fun syncProject(
+        project: ProjectRef,
+        existingIds: MutableSet<String>,
+        sinceDate: Date?,
+        today: String,
+        targeted: Boolean = false
+    ) {
+        val perAuthorCap = if (targeted) MAX_NEW_PER_AUTHOR_TARGETED else MAX_NEW_PER_AUTHOR
+        val maxPages = if (targeted) MAX_LIST_PAGES else 1
         var importedForAuthor = 0
-        for (el in list) {
-            if (authFailed || requestCount >= MAX_REQUESTS) break
-            if (importedForAuthor >= MAX_NEW_PER_AUTHOR) break
-            val post = el.asJsonObject
-            val id = post.optString("id") ?: continue
-            if (id in existingIds) { skippedExisting++; continue }
-            val postDate = parseIsoPrefix(post.optString("date"))
-            if (sinceDate != null && postDate != null && postDate.before(sinceDate)) continue
+        var prevFirstId: String? = null
 
-            val url = "https://sponsr.ru/$slug/$id/"
-            val articleHtml = httpGet(url)
-            fetched++
-            val extracted = extractArticle(articleHtml, url) ?: continue
-            if (!extracted.available) { paywalled++; continue }
+        pages@ for (page in 1..maxPages) {
+            if (authFailed || requestCount >= maxRequests || importedForAuthor >= perAuthorCap) break
+            val listUrl = if (page == 1) "https://sponsr.ru/${project.slug}/"
+                          else "https://sponsr.ru/${project.slug}/?page=$page"
+            val nd = extractNextData(httpGet(listUrl)) ?: break
+            val pp = pageProps(nd) ?: break
+            val slug = pp.getAsJsonObject("project")?.optString("project_url") ?: project.slug
+            val list = pp.getAsJsonObject("posts")?.getAsJsonArray("list") ?: break
+            if (list.size() == 0) break
+            // Stop if the site ignored ?page and handed back the same page again.
+            val firstId = list.firstOrNull()?.asJsonObject?.optString("id")
+            if (page > 1 && firstId == prevFirstId) break
+            prevFirstId = firstId
 
-            store(extracted, today)
-            existingIds.add(id)
-            imported++
-            importedForAuthor++
+            for (el in list) {
+                if (authFailed || requestCount >= maxRequests || importedForAuthor >= perAuthorCap) break@pages
+                val post = el.asJsonObject
+                val id = post.optString("id") ?: continue
+                val postDate = parseIsoPrefix(post.optString("date"))
+                // Lists are newest-first: once older than sinceDate, all remaining are too.
+                if (sinceDate != null && postDate != null && postDate.before(sinceDate)) break@pages
+                if (id in existingIds) { skippedExisting++; continue }
+
+                val url = "https://sponsr.ru/$slug/$id/"
+                val articleHtml = httpGet(url)
+                fetched++
+                val extracted = extractArticle(articleHtml, url) ?: continue
+                if (!extracted.available) { paywalled++; continue }
+
+                store(extracted, today)
+                existingIds.add(id)
+                imported++
+                importedForAuthor++
+            }
         }
     }
 
@@ -401,6 +424,10 @@ class LiveSync(private val db: SponsrDatabase) {
         const val TAG = "SponsrLiveSync"
         private const val MAX_REQUESTS = 40
         private const val MAX_NEW_PER_AUTHOR = 5
+        // A targeted single-author "sync from date" is allowed to work harder.
+        private const val MAX_REQUESTS_TARGETED = 80
+        private const val MAX_NEW_PER_AUTHOR_TARGETED = 60
+        private const val MAX_LIST_PAGES = 20
         private const val RATE_LIMIT_MS = 1200L
         private const val RATE_JITTER_MS = 600L
         private val NEXT_DATA_RE = Regex(

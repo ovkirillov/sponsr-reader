@@ -1,5 +1,6 @@
 package com.sponsr.reader.ui.articles
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -24,14 +25,16 @@ fun ArticlesScreen(
     onBackClick: () -> Unit
 ) {
     var currentPage by remember { mutableStateOf(0) }
+    var unreadOnly by remember { mutableStateOf(false) }
     var showRemoveDialog by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val pageCount = if (articles.isEmpty()) 1 else (articles.size + PAGE_SIZE - 1) / PAGE_SIZE
-    // Keep the page in range if the list shrinks (e.g. after a removal)
+    val visible = if (unreadOnly) articles.filter { !it.isRead } else articles
+    val pageCount = if (visible.isEmpty()) 1 else (visible.size + PAGE_SIZE - 1) / PAGE_SIZE
+    // Keep the page in range if the list shrinks (removal, or switching to Unread)
     if (currentPage > pageCount - 1) currentPage = pageCount - 1
-    val pageItems = articles.drop(currentPage * PAGE_SIZE).take(PAGE_SIZE)
+    val pageItems = visible.drop(currentPage * PAGE_SIZE).take(PAGE_SIZE)
 
     Scaffold(
         topBar = {
@@ -60,9 +63,16 @@ fun ArticlesScreen(
             Spacer(Modifier.height(8.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(onClick = {}, selected = true, label = { Text("All authors") })
-                FilterChip(onClick = {}, selected = false, label = { Text("Unread") })
-                FilterChip(onClick = {}, selected = false, label = { Text("Recently updated") })
+                FilterChip(
+                    onClick = { unreadOnly = false; currentPage = 0 },
+                    selected = !unreadOnly,
+                    label = { Text("All") }
+                )
+                FilterChip(
+                    onClick = { unreadOnly = true; currentPage = 0 },
+                    selected = unreadOnly,
+                    label = { Text("Unread") }
+                )
             }
 
             Spacer(Modifier.height(8.dp))
@@ -70,7 +80,10 @@ fun ArticlesScreen(
             // The Box (not the Card) is weighted so the card keeps its natural height
             // and the pagination row stays pinned at the bottom
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            Card {
+            Card(
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
                 Column {
                     pageItems.forEach { item ->
                         Row(
@@ -88,32 +101,38 @@ fun ArticlesScreen(
                                 Text(
                                     item.title,
                                     style = MaterialTheme.typography.bodyLarge,
+                                    // read titles are lighter so unread ones stand out
+                                    color = if (item.isRead) MaterialTheme.colorScheme.onSurfaceVariant
+                                            else MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "${item.author} · ${item.date}",
+                                    buildString {
+                                        append("${item.author} · ${item.date}")
+                                        item.readLabel?.let { append(" · $it") }
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                 )
                             }
-                            SuggestionChip(
-                                onClick = {},
-                                label = { Text(if (item.isLocal) "LOCAL" else "REMOVED") }
-                            )
+                            if (item.readLabel == "read") {
+                                Text("✓", style = MaterialTheme.typography.titleMedium)
+                            }
                         }
                     }
                 }
             }
             }
 
-            // Prominent bottom pager: two large buttons + a bold page counter,
-            // easy to find and tap on a big e-ink screen.
+            // Prominent bottom pager: two large buttons + a bold page counter.
+            // Flat (no elevation/shadow) with a hairline border — soft shadows read
+            // as ugly gradients on the Kaleido e-ink panel.
             Surface(
-                tonalElevation = 3.dp,
-                shadowElevation = 3.dp,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -174,5 +193,9 @@ data class ArticleListItem(
     val title: String,
     val author: String,
     val date: String,
-    val isLocal: Boolean
-)
+    val isLocal: Boolean,
+    /** null = never opened, "read" = finished, "reading" = opened but not finished */
+    val readLabel: String? = null
+) {
+    val isRead: Boolean get() = readLabel == "read"
+}

@@ -8,6 +8,7 @@ import android.webkit.WebViewClient
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -220,7 +221,8 @@ fun ReaderScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(bottom = 86.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 8.dp
+                    // flat + hairline top border instead of a tonal-elevation gradient (e-ink)
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                         TextButton(onClick = { showMenu = false }) { Text("TOC") }
