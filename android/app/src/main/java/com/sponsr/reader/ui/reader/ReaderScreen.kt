@@ -40,6 +40,7 @@ fun ReaderScreen(
     articleTitle: String,
     articleAuthor: String,
     articleHtml: String,
+    publishedDate: String? = null,
     packageDir: String? = null,
     initialPage: Int = 0,
     showHints: Boolean = true,
@@ -164,7 +165,7 @@ fun ReaderScreen(
                                 }
                             }
                         }
-                        loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, articleHtml), "text/html", "UTF-8", null)
+                        loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, publishedDate, articleHtml), "text/html", "UTF-8", null)
                     }
                 },
                 modifier = Modifier.fillMaxSize()
@@ -231,7 +232,7 @@ fun ReaderScreen(
                         TextButton(onClick = { showMenu = false }) { Text("Text") }
                         TextButton(onClick = {
                             showMenu = false
-                            webView?.loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, articleHtml), "text/html", "UTF-8", null)
+                            webView?.loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, publishedDate, articleHtml), "text/html", "UTF-8", null)
                         }) { Text("Refresh") }
                     }
                 }
@@ -249,9 +250,23 @@ fun ReaderScreen(
 private fun escapeHtml(s: String): String =
     s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
-private fun wrapHtml(rawTitle: String, rawAuthor: String, body: String): String {
+/** ISO or yyyy-MM-dd date prefix -> dd.MM.yyyy for display; blank stays blank. */
+private fun displayDate(raw: String?): String {
+    val d = raw?.take(10) ?: return ""
+    val m = Regex("""(\d{4})-(\d{2})-(\d{2})""").find(d) ?: return ""
+    val (y, mo, day) = m.destructured
+    return "$day.$mo.$y"
+}
+
+private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body: String): String {
     val title = escapeHtml(rawTitle)
     val author = escapeHtml(rawAuthor)
+    val date = displayDate(rawDate)
+    // author on its own line, published date beneath it
+    val meta = buildString {
+        append(author)
+        if (date.isNotEmpty()) append("<br><span id=\"date\">$date</span>")
+    }
     return """
 <!DOCTYPE html>
 <html><head>
@@ -294,7 +309,7 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, body: String): String 
 </head><body>
 <div id="content">
   <div id="title">$title</div>
-  <div id="meta">$author</div>
+  <div id="meta">$meta</div>
   $body
 </div>
 </body></html>

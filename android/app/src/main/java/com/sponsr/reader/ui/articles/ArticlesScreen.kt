@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -108,24 +109,35 @@ fun ArticlesScreen(
             }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // Prominent bottom pager: two large buttons + a bold page counter,
+            // easy to find and tap on a big e-ink screen.
+            Surface(
+                tonalElevation = 3.dp,
+                shadowElevation = 3.dp,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                TextButton(
-                    onClick = { if (currentPage > 0) currentPage-- },
-                    enabled = currentPage > 0
-                ) { Text("‹ Previous article page") }
-                Text(
-                    "page ${currentPage + 1}/$pageCount",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                TextButton(
-                    onClick = { if (currentPage < pageCount - 1) currentPage++ },
-                    enabled = currentPage < pageCount - 1
-                ) { Text("Next article page ›") }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { if (currentPage > 0) currentPage-- },
+                        enabled = currentPage > 0,
+                        modifier = Modifier.weight(1f).height(52.dp)
+                    ) { Text("‹ Prev", style = MaterialTheme.typography.titleMedium) }
+                    Text(
+                        "${currentPage + 1} / $pageCount",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Button(
+                        onClick = { if (currentPage < pageCount - 1) currentPage++ },
+                        enabled = currentPage < pageCount - 1,
+                        modifier = Modifier.weight(1f).height(52.dp)
+                    ) { Text("Next ›", style = MaterialTheme.typography.titleMedium) }
+                }
             }
         }
 

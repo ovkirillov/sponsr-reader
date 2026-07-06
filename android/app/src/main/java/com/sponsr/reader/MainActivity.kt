@@ -180,6 +180,7 @@ class MainActivity : ComponentActivity() {
                         articleTitle = art.title,
                         articleAuthor = author?.name ?: "",
                         articleHtml = art.contentHtml,
+                        publishedDate = art.publishedAt ?: art.capturedAt,
                         packageDir = art.packageDir,
                         initialPage = progress?.currentPage ?: 0,
                         showHints = navHints,
