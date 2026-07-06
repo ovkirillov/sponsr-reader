@@ -140,7 +140,9 @@ fun ReaderScreen(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
-                        setBackgroundColor(AndroidColor.TRANSPARENT)
+                        // Opaque page-colored background: a transparent WebView leaves a faint
+                        // translucent compositing seam down the left edge on some GPUs/e-ink panels.
+                        setBackgroundColor(AndroidColor.parseColor("#FFFDF7"))
                         // JS is required for column pagination; content is sanitized by the parser
                         settings.javaScriptEnabled = true
                         settings.builtInZoomControls = false
@@ -307,7 +309,7 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
   function pages() {
     return Math.max(1, Math.ceil(el().scrollWidth / stride() - 0.02));
   }
-  function goTo(p) { el().scrollLeft = p * stride(); }
+  function goTo(p) { el().scrollLeft = Math.round(p * stride()); }
 </script>
 </head><body>
 <div id="content">
