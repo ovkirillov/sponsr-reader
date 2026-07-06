@@ -54,13 +54,16 @@ class MainActivity : ComponentActivity() {
         val dbNotice by vm.dbNotice.collectAsState()
         val subscriptions by vm.subscriptions.collectAsState()
         val readProgress by vm.readProgress.collectAsState()
+        val language by vm.language.collectAsState()
+        val s = if (language == "en") com.sponsr.reader.ui.enStrings else com.sponsr.reader.ui.ruStrings
 
+        androidx.compose.runtime.CompositionLocalProvider(com.sponsr.reader.ui.LocalStrings provides s) {
         NavHost(navController = navController, startDestination = "home") {
 
             composable("home") {
                 val readItems = articles.take(3).map { art ->
                     val author = authors.find { it.id == art.authorId }
-                    art.title to "${author?.name ?: "?"} · local"
+                    art.title to "${author?.name ?: "?"} · ${s.localSuffix}"
                 }
                 HomeScreen(
                     storedArticles = articles.size,
@@ -116,7 +119,7 @@ class MainActivity : ComponentActivity() {
                         pageNumber = bm.pageNumber + 1,
                         type = bm.type,
                         typeLabel = bm.type.name.take(4),
-                        statusLabel = if (bm.note != null) "has note" else "kept locally"
+                        statusLabel = if (bm.note != null) s.hasNote else s.keptLocally
                     )
                 }
                 BookmarksScreen(
@@ -143,7 +146,9 @@ class MainActivity : ComponentActivity() {
                     autoDownloads = autoDownloads,
                     onAutoDownloadsChange = { vm.setAutoDownloads(it) },
                     navHints = navHints,
-                    onNavHintsChange = { vm.setNavHints(it) }
+                    onNavHintsChange = { vm.setNavHints(it) },
+                    language = language,
+                    onLanguageChange = { vm.setLanguage(it) }
                 )
             }
 
@@ -180,7 +185,7 @@ class MainActivity : ComponentActivity() {
                 val art = article
                 if (!loaded || art == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                        if (loaded) Text("Article not found") else CircularProgressIndicator()
+                        if (loaded) Text(s.articleNotFound) else CircularProgressIndicator()
                     }
                 } else {
                     ReaderScreen(
@@ -199,6 +204,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
         }
     }
 }

@@ -45,6 +45,12 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         userPrefs.autoDownloads.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val navHints: StateFlow<Boolean> =
         userPrefs.navHints.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val language: StateFlow<String> =
+        userPrefs.language.stateIn(viewModelScope, SharingStarted.Eagerly, "ru")
+
+    fun setLanguage(lang: String) {
+        viewModelScope.launch { userPrefs.setLanguage(lang) }
+    }
 
     fun setAutoDownloads(enabled: Boolean) {
         viewModelScope.launch { userPrefs.setAutoDownloads(enabled) }

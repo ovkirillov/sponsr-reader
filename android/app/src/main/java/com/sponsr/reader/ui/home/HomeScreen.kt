@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sponsr.reader.ui.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,6 +27,7 @@ fun HomeScreen(
     onSettingsClick: () -> Unit,
     onSyncClick: () -> Unit
 ) {
+    val s = LocalStrings.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -41,25 +43,25 @@ fun HomeScreen(
                     selected = true,
                     onClick = {},
                     icon = { Text("⌂") },
-                    label = { Text("Home") }
+                    label = { Text(s.navHome) }
                 )
                 NavigationBarItem(
                     selected = false,
                     onClick = onArticlesClick,
                     icon = { Text("☰") },
-                    label = { Text("Articles") }
+                    label = { Text(s.navArticles) }
                 )
                 NavigationBarItem(
                     selected = false,
                     onClick = onBookmarksClick,
                     icon = { Text("★") },
-                    label = { Text("Marks") }
+                    label = { Text(s.navMarks) }
                 )
                 NavigationBarItem(
                     selected = false,
                     onClick = onSettingsClick,
                     icon = { Text("⚙") },
-                    label = { Text("Settings") }
+                    label = { Text(s.navSettings) }
                 )
             }
         }
@@ -74,7 +76,7 @@ fun HomeScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(
                     onClick = onSettingsClick,
-                    label = { Text(if (isLoggedIn) "Authorized" else "Not authorized") },
+                    label = { Text(if (isLoggedIn) s.authorized else s.notAuthorized) },
                     leadingIcon = { Text(if (isLoggedIn) "✓" else "✗", fontSize = 12.sp) },
                     colors = if (isLoggedIn) AssistChipDefaults.assistChipColors()
                     else AssistChipDefaults.assistChipColors(
@@ -82,8 +84,8 @@ fun HomeScreen(
                         leadingIconContentColor = MaterialTheme.colorScheme.error
                     )
                 )
-                AssistChip(onClick = onSyncClick, label = { Text("Sync now") }, leadingIcon = { Text("↻", fontSize = 12.sp) })
-                AssistChip(onClick = {}, label = { Text("LCD profile") })
+                AssistChip(onClick = onSyncClick, label = { Text(s.syncNow) }, leadingIcon = { Text("↻", fontSize = 12.sp) })
+                AssistChip(onClick = {}, label = { Text(s.lcdProfile) })
             }
 
             if (syncStatus.isNotEmpty()) {
@@ -99,9 +101,9 @@ fun HomeScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Subscription updates", style = MaterialTheme.typography.titleMedium)
+                    Text(s.subscriptionUpdates, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "$newArticles new articles from $newAuthors authors downloaded locally",
+                        s.subUpdatesLine(newArticles, newAuthors),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -109,17 +111,17 @@ fun HomeScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                         Column {
                             Text("$storedArticles", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("stored articles", style = MaterialTheme.typography.bodySmall)
+                            Text(s.storedArticles, style = MaterialTheme.typography.bodySmall)
                         }
                         Column {
                             Text("$bookmarksCount", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("bookmarks", style = MaterialTheme.typography.bodySmall)
+                            Text(s.bookmarks, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             }
 
-            Text("Recently read", style = MaterialTheme.typography.titleMedium)
+            Text(s.recentlyRead, style = MaterialTheme.typography.titleMedium)
 
             Card(elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
                 Column {
@@ -135,12 +137,12 @@ fun HomeScreen(
                                 Text(title, style = MaterialTheme.typography.bodyLarge)
                                 Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            SuggestionChip(onClick = {}, label = { Text("LOCAL") })
+                            SuggestionChip(onClick = {}, label = { Text(s.localBadge) })
                         }
                     }
                     if (recentlyRead.isEmpty()) {
                         Text(
-                            "No articles yet. Go to Settings → Sync to load samples.",
+                            s.noArticlesYet,
                             modifier = Modifier.padding(16.dp),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

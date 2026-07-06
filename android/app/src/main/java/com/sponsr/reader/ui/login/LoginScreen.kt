@@ -34,6 +34,7 @@ fun hasSponsrSession(): Boolean = try {
 fun LoginScreen(
     onClose: () -> Unit
 ) {
+    val s = com.sponsr.reader.ui.LocalStrings.current
     var loading by remember { mutableStateOf(true) }
     val context = LocalContext.current
     val currentOnClose by rememberUpdatedState(onClose)
@@ -84,9 +85,9 @@ fun LoginScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Login to Sponsr") },
+                title = { Text(s.loginTitle) },
                 navigationIcon = { TextButton(onClick = { finish() }) { Text("‹") } },
-                actions = { TextButton(onClick = { finish() }) { Text("Done") } }
+                actions = { TextButton(onClick = { finish() }) { Text(s.done) } }
             )
         }
     ) { padding ->
@@ -99,7 +100,7 @@ fun LoginScreen(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             Text(
-                "Log in manually in the browser below, then tap Done if this screen doesn't close itself.",
+                s.loginHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)

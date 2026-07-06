@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -17,6 +18,8 @@ class UserPrefs(context: Context) {
 
     val autoDownloads: Flow<Boolean> = store.data.map { it[KEY_AUTO_DOWNLOADS] ?: true }
     val navHints: Flow<Boolean> = store.data.map { it[KEY_NAV_HINTS] ?: true }
+    /** UI language: "ru" or "en". Default Russian. */
+    val language: Flow<String> = store.data.map { it[KEY_LANGUAGE] ?: "ru" }
 
     suspend fun setAutoDownloads(enabled: Boolean) {
         store.edit { it[KEY_AUTO_DOWNLOADS] = enabled }
@@ -26,8 +29,13 @@ class UserPrefs(context: Context) {
         store.edit { it[KEY_NAV_HINTS] = enabled }
     }
 
+    suspend fun setLanguage(lang: String) {
+        store.edit { it[KEY_LANGUAGE] = lang }
+    }
+
     private companion object {
         val KEY_AUTO_DOWNLOADS = booleanPreferencesKey("auto_downloads")
         val KEY_NAV_HINTS = booleanPreferencesKey("nav_hints")
+        val KEY_LANGUAGE = stringPreferencesKey("language")
     }
 }

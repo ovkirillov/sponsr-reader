@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sponsr.reader.data.BookmarkType
+import com.sponsr.reader.ui.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -17,22 +18,23 @@ fun BookmarksScreen(
     onBookmarkLongClick: (Long) -> Unit,
     onBackClick: () -> Unit
 ) {
-    // Filter label -> the BookmarkType it shows
+    val s = LocalStrings.current
+    // Localized label -> the BookmarkType it shows. Selection tracked by type so a
+    // language switch never desyncs the filter.
     val filters = listOf(
-        "Highlights" to BookmarkType.HIGHLIGHT,
-        "Bookmarks" to BookmarkType.BOOKMARK,
-        "Notes" to BookmarkType.NOTE
+        s.filterHighlights to BookmarkType.HIGHLIGHT,
+        s.filterBookmarks to BookmarkType.BOOKMARK,
+        s.filterNotes to BookmarkType.NOTE
     )
-    var selectedFilter by remember { mutableStateOf("Highlights") }
+    var selectedType by remember { mutableStateOf(BookmarkType.HIGHLIGHT) }
     var showDeleteDialog by remember { mutableStateOf<Long?>(null) }
 
-    val selectedType = filters.first { it.first == selectedFilter }.second
     val visibleBookmarks = bookmarks.filter { it.type == selectedType }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Bookmarks") },
+                title = { Text(s.bookmarksTitle) },
                 navigationIcon = { TextButton(onClick = onBackClick) { Text("‹") } },
                 actions = { Text("☷", style = MaterialTheme.typography.titleLarge) }
             )
@@ -47,7 +49,7 @@ fun BookmarksScreen(
             OutlinedTextField(
                 value = "",
                 onValueChange = {},
-                placeholder = { Text("Search bookmark text, note, date") },
+                placeholder = { Text(s.searchBookmarks) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -55,10 +57,10 @@ fun BookmarksScreen(
             Spacer(Modifier.height(8.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                filters.forEach { (label, _) ->
+                filters.forEach { (label, type) ->
                     FilterChip(
-                        onClick = { selectedFilter = label },
-                        selected = selectedFilter == label,
+                        onClick = { selectedType = type },
+                        selected = selectedType == type,
                         label = { Text(label) }
                     )
                 }
@@ -83,7 +85,7 @@ fun BookmarksScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("\"${bm.textPreview}\"", style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "${bm.author} · ${bm.articleTitle} · page ${bm.pageNumber} · ${bm.statusLabel}",
+                                    "${bm.author} · ${bm.articleTitle} · ${s.page} ${bm.pageNumber} · ${bm.statusLabel}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -98,16 +100,16 @@ fun BookmarksScreen(
         if (showDeleteDialog != null) {
             AlertDialog(
                 onDismissRequest = { showDeleteDialog = null },
-                title = { Text("Remove bookmark") },
-                text = { Text("Delete this bookmark/highlight? This cannot be undone.") },
+                title = { Text(s.removeBookmarkTitle) },
+                text = { Text(s.removeBookmarkText) },
                 confirmButton = {
                     TextButton(onClick = {
                         showDeleteDialog?.let { onBookmarkLongClick(it) }
                         showDeleteDialog = null
-                    }) { Text("Remove") }
+                    }) { Text(s.remove) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDeleteDialog = null }) { Text("Cancel") }
+                    TextButton(onClick = { showDeleteDialog = null }) { Text(s.cancel) }
                 }
             )
         }

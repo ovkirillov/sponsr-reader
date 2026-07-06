@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.sponsr.reader.ui.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -23,8 +24,11 @@ fun SettingsScreen(
     autoDownloads: Boolean,
     onAutoDownloadsChange: (Boolean) -> Unit,
     navHints: Boolean,
-    onNavHintsChange: (Boolean) -> Unit
+    onNavHintsChange: (Boolean) -> Unit,
+    language: String,
+    onLanguageChange: (String) -> Unit
 ) {
+    val s = LocalStrings.current
     var cleanupDate by remember { mutableStateOf("2026-01-01") }
     var syncSinceDate by remember { mutableStateOf("2026-05-01") }
     var showCleanupDialog by remember { mutableStateOf(false) }
@@ -32,12 +36,12 @@ fun SettingsScreen(
     // null = all authors
     var syncAuthorSlug by remember { mutableStateOf<String?>(null) }
     var authorMenuOpen by remember { mutableStateOf(false) }
-    val syncAuthorName = authors.find { it.first == syncAuthorSlug }?.second ?: "All authors"
+    val syncAuthorName = authors.find { it.first == syncAuthorSlug }?.second ?: s.allAuthors
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text(s.settings) },
                 navigationIcon = { TextButton(onClick = onBackClick) { Text("‹") } },
                 actions = { Text("?", style = MaterialTheme.typography.titleLarge) }
             )
@@ -53,7 +57,7 @@ fun SettingsScreen(
         ) {
             Card {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Sponsr.ru account", style = MaterialTheme.typography.titleMedium)
+                    Text(s.account, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -61,44 +65,36 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            if (isLoggedIn) "Logged in" else "Not logged in",
+                            if (isLoggedIn) s.loggedIn else s.notLoggedIn,
                             style = MaterialTheme.typography.bodyLarge
                         )
                         Button(onClick = onLoginClick) {
-                            Text(if (isLoggedIn) "Re-login" else "Login")
+                            Text(if (isLoggedIn) s.reLogin else s.login)
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    if (isLoggedIn) {
-                        Text(
-                            "Session cookies stored securely. Sync to download articles.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        Text(
-                            "Login required to sync articles from Sponsr.ru.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        if (isLoggedIn) s.sessionNote else s.loginRequiredNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
-            SettingRow("Interface language", "Application UI language") {
+            SettingRow(s.interfaceLanguage, s.interfaceLanguageDesc) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilterChip(onClick = {}, selected = true, label = { Text("RU") })
-                    FilterChip(onClick = {}, selected = false, label = { Text("EN") })
+                    FilterChip(onClick = { onLanguageChange("ru") }, selected = language == "ru", label = { Text("RU") })
+                    FilterChip(onClick = { onLanguageChange("en") }, selected = language == "en", label = { Text("EN") })
                 }
             }
 
-            SettingRow("Display profile", "LCD / OLED / Kaleido 3") { Text("▣") }
+            SettingRow(s.displayProfile, s.displayProfileDesc) { Text("▣") }
 
-            SettingRow("Automatic downloads", "Required: all new articles saved locally") {
+            SettingRow(s.autoDownloads, s.autoDownloadsDesc) {
                 Switch(checked = autoDownloads, onCheckedChange = onAutoDownloadsChange)
             }
 
-            SettingRow("Page navigation hints", "Show temporary tap-zone overlays") {
+            SettingRow(s.pageHints, s.pageHintsDesc) {
                 Switch(checked = navHints, onCheckedChange = onNavHintsChange)
             }
 
@@ -106,8 +102,8 @@ fun SettingsScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Sync all from date...", style = MaterialTheme.typography.titleMedium)
-                    Text("Sync uses your online session when logged in, and local packages otherwise. Only imports articles on or after this date.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.syncAllFrom, style = MaterialTheme.typography.titleMedium)
+                    Text(s.syncAllFromDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     ExposedDropdownMenuBox(
                         expanded = authorMenuOpen,
@@ -118,7 +114,7 @@ fun SettingsScreen(
                             onValueChange = {},
                             readOnly = true,
                             singleLine = true,
-                            label = { Text("Author") },
+                            label = { Text(s.author) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = authorMenuOpen) },
                             modifier = Modifier.fillMaxWidth().menuAnchor()
                         )
@@ -127,7 +123,7 @@ fun SettingsScreen(
                             onDismissRequest = { authorMenuOpen = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("All authors") },
+                                text = { Text(s.allAuthors) },
                                 onClick = { syncAuthorSlug = null; authorMenuOpen = false }
                             )
                             authors.forEach { (slug, name) ->
@@ -140,8 +136,8 @@ fun SettingsScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = syncSinceDate, onValueChange = { syncSinceDate = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("YYYY-MM-DD") })
-                        Button(onClick = { showSyncDialog = true }) { Text("Sync") }
+                        OutlinedTextField(value = syncSinceDate, onValueChange = { syncSinceDate = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(s.ymd) })
+                        Button(onClick = { showSyncDialog = true }) { Text(s.sync) }
                     }
                     if (syncStatus.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
@@ -158,12 +154,12 @@ fun SettingsScreen(
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Remove old articles and bookmarks", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
-                    Text("Choose a cutoff date. Older local content will be removed after confirmation.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                    Text(s.removeOld, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                    Text(s.removeOldDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = cleanupDate, onValueChange = { cleanupDate = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("YYYY-MM-DD") })
-                        Button(onClick = { showCleanupDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Confirm") }
+                        OutlinedTextField(value = cleanupDate, onValueChange = { cleanupDate = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(s.ymd) })
+                        Button(onClick = { showCleanupDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text(s.confirm) }
                     }
                 }
             }
@@ -172,20 +168,20 @@ fun SettingsScreen(
         if (showSyncDialog) {
             AlertDialog(
                 onDismissRequest = { showSyncDialog = false },
-                title = { Text("Sync since $syncSinceDate") },
-                text = { Text("Import articles from $syncAuthorName on or after $syncSinceDate?") },
-                confirmButton = { TextButton(onClick = { onSyncSince(syncSinceDate, syncAuthorSlug); showSyncDialog = false }) { Text("Sync") } },
-                dismissButton = { TextButton(onClick = { showSyncDialog = false }) { Text("Cancel") } }
+                title = { Text(s.syncSinceTitle(syncSinceDate)) },
+                text = { Text(s.syncSinceText(syncAuthorName, syncSinceDate)) },
+                confirmButton = { TextButton(onClick = { onSyncSince(syncSinceDate, syncAuthorSlug); showSyncDialog = false }) { Text(s.sync) } },
+                dismissButton = { TextButton(onClick = { showSyncDialog = false }) { Text(s.cancel) } }
             )
         }
 
         if (showCleanupDialog) {
             AlertDialog(
                 onDismissRequest = { showCleanupDialog = false },
-                title = { Text("Confirm deletion") },
-                text = { Text("Remove all articles and bookmarks older than $cleanupDate? This cannot be undone.") },
-                confirmButton = { TextButton(onClick = { onCleanup(cleanupDate); showCleanupDialog = false }) { Text("Confirm") } },
-                dismissButton = { TextButton(onClick = { showCleanupDialog = false }) { Text("Cancel") } }
+                title = { Text(s.confirmDeletion) },
+                text = { Text(s.cleanupText(cleanupDate)) },
+                confirmButton = { TextButton(onClick = { onCleanup(cleanupDate); showCleanupDialog = false }) { Text(s.confirm) } },
+                dismissButton = { TextButton(onClick = { showCleanupDialog = false }) { Text(s.cancel) } }
             )
         }
     }

@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.sponsr.reader.ui.LocalStrings
 import kotlinx.coroutines.launch
 
 // 4 two-line rows always fit above the pagination controls on small phones (design: no scrolling)
@@ -24,6 +25,7 @@ fun ArticlesScreen(
     onRestoreArticle: (String) -> Unit,
     onBackClick: () -> Unit
 ) {
+    val s = LocalStrings.current
     var currentPage by remember { mutableStateOf(0) }
     var unreadOnly by remember { mutableStateOf(false) }
     var showRemoveDialog by remember { mutableStateOf<String?>(null) }
@@ -39,7 +41,7 @@ fun ArticlesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Articles") },
+                title = { Text(s.articles) },
                 navigationIcon = { TextButton(onClick = onBackClick) { Text("‹") } },
                 actions = { Text("⇅", style = MaterialTheme.typography.titleLarge) }
             )
@@ -55,7 +57,7 @@ fun ArticlesScreen(
             OutlinedTextField(
                 value = "",
                 onValueChange = {},
-                placeholder = { Text("Search text, author, or YYYY-MM-DD") },
+                placeholder = { Text(s.searchArticles) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -66,12 +68,12 @@ fun ArticlesScreen(
                 FilterChip(
                     onClick = { unreadOnly = false; currentPage = 0 },
                     selected = !unreadOnly,
-                    label = { Text("All") }
+                    label = { Text(s.filterAll) }
                 )
                 FilterChip(
                     onClick = { unreadOnly = true; currentPage = 0 },
                     selected = unreadOnly,
-                    label = { Text("Unread") }
+                    label = { Text(s.filterUnread) }
                 )
             }
 
@@ -110,7 +112,10 @@ fun ArticlesScreen(
                                 Text(
                                     buildString {
                                         append("${item.author} · ${item.date}")
-                                        item.readLabel?.let { append(" · $it") }
+                                        when (item.readLabel) {
+                                            "read" -> append(" · ${s.markRead}")
+                                            "reading" -> append(" · ${s.markReading}")
+                                        }
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -145,7 +150,7 @@ fun ArticlesScreen(
                         onClick = { if (currentPage > 0) currentPage-- },
                         enabled = currentPage > 0,
                         modifier = Modifier.weight(1f).height(52.dp)
-                    ) { Text("‹ Prev", style = MaterialTheme.typography.titleMedium) }
+                    ) { Text(s.prevPage, style = MaterialTheme.typography.titleMedium) }
                     Text(
                         "${currentPage + 1} / $pageCount",
                         style = MaterialTheme.typography.titleMedium,
@@ -155,7 +160,7 @@ fun ArticlesScreen(
                         onClick = { if (currentPage < pageCount - 1) currentPage++ },
                         enabled = currentPage < pageCount - 1,
                         modifier = Modifier.weight(1f).height(52.dp)
-                    ) { Text("Next ›", style = MaterialTheme.typography.titleMedium) }
+                    ) { Text(s.nextPage, style = MaterialTheme.typography.titleMedium) }
                 }
             }
         }
@@ -163,25 +168,25 @@ fun ArticlesScreen(
         showRemoveDialog?.let { articleId ->
             AlertDialog(
                 onDismissRequest = { showRemoveDialog = null },
-                title = { Text("Remove article") },
-                text = { Text("Remove this article from local storage?") },
+                title = { Text(s.removeArticleTitle) },
+                text = { Text(s.removeArticleText) },
                 confirmButton = {
                     TextButton(onClick = {
                         showRemoveDialog = null
                         onArticleLongClick(articleId)
                         scope.launch {
                             val result = snackbarHostState.showSnackbar(
-                                message = "Article removed",
-                                actionLabel = "Undo"
+                                message = s.articleRemoved,
+                                actionLabel = s.undo
                             )
                             if (result == SnackbarResult.ActionPerformed) {
                                 onRestoreArticle(articleId)
                             }
                         }
-                    }) { Text("Remove") }
+                    }) { Text(s.remove) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showRemoveDialog = null }) { Text("Cancel") }
+                    TextButton(onClick = { showRemoveDialog = null }) { Text(s.cancel) }
                 }
             )
         }

@@ -49,6 +49,7 @@ fun ReaderScreen(
     onProgressChange: (currentPage: Int, totalPages: Int) -> Unit,
     onAddBookmark: (page: Int) -> Unit
 ) {
+    val s = com.sponsr.reader.ui.LocalStrings.current
     var showMenu by remember { mutableStateOf(false) }
     var hintText by remember { mutableStateOf("") }
     var currentPage by remember { mutableStateOf(initialPage) }
@@ -86,8 +87,8 @@ fun ReaderScreen(
         refreshPages { total ->
             val target = currentPage + delta
             when {
-                target < 0 -> showHint("First page")
-                target > total - 1 -> showHint("Last page")
+                target < 0 -> showHint(s.hintFirstPage)
+                target > total - 1 -> showHint(s.hintLastPage)
                 else -> {
                     currentPage = target
                     goToPage(target)
@@ -114,7 +115,7 @@ fun ReaderScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Reader", style = MaterialTheme.typography.titleMedium) },
+                title = { Text(s.reader, style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = { TextButton(onClick = onBackClick) { Text("‹") } },
                 actions = {
                     Text(
@@ -180,7 +181,7 @@ fun ReaderScreen(
                     .fillMaxWidth()
                     .fillMaxHeight(0.28f)
                     .align(Alignment.TopCenter)
-                    .clickable(interactionSource = topSource, indication = null) { turnPage(-1, "Previous page") }
+                    .clickable(interactionSource = topSource, indication = null) { turnPage(-1, s.hintPrevPage) }
             ) { if (showHints && topPressed) Box(Modifier.fillMaxSize().background(Color(0x407257D8))) }
 
             val midSource = remember { MutableInteractionSource() }
@@ -190,7 +191,7 @@ fun ReaderScreen(
                     .fillMaxWidth()
                     .fillMaxHeight(0.42f)
                     .align(Alignment.Center)
-                    .clickable(interactionSource = midSource, indication = null) { turnPage(1, "Next page") }
+                    .clickable(interactionSource = midSource, indication = null) { turnPage(1, s.hintNextPage) }
             ) { if (showHints && midPressed) Box(Modifier.fillMaxSize().background(Color(0x407257D8))) }
 
             val botSource = remember { MutableInteractionSource() }
@@ -225,17 +226,17 @@ fun ReaderScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        TextButton(onClick = { showMenu = false }) { Text("TOC") }
+                        TextButton(onClick = { showMenu = false }) { Text(s.toc) }
                         TextButton(onClick = {
                             onAddBookmark(currentPage)
                             showMenu = false
-                            showToast("Bookmarked page ${currentPage + 1}")
-                        }) { Text("Mark") }
-                        TextButton(onClick = { showMenu = false }) { Text("Text") }
+                            showToast(s.bookmarkedPage(currentPage + 1))
+                        }) { Text(s.mark) }
+                        TextButton(onClick = { showMenu = false }) { Text(s.textBtn) }
                         TextButton(onClick = {
                             showMenu = false
                             webView?.loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, publishedDate, articleHtml), "text/html", "UTF-8", null)
-                        }) { Text("Refresh") }
+                        }) { Text(s.refresh) }
                     }
                 }
             }
