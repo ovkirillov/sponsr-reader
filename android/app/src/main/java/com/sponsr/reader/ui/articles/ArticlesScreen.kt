@@ -9,6 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sponsr.reader.ui.LocalStrings
 import kotlinx.coroutines.launch
@@ -28,13 +30,17 @@ fun ArticlesScreen(
     val s = LocalStrings.current
     var currentPage by remember { mutableStateOf(0) }
     var unreadOnly by remember { mutableStateOf(false) }
+    var newestFirst by remember { mutableStateOf(true) }
     var showRemoveDialog by remember { mutableStateOf<String?>(null) }
+    var showDateDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val visible = if (unreadOnly) articles.filter { !it.isRead } else articles
+    val filtered = if (unreadOnly) articles.filter { !it.isRead } else articles
+    // dates are yyyy-MM-dd strings, so lexicographic order == chronological order
+    val visible = if (newestFirst) filtered.sortedByDescending { it.date }
+                  else filtered.sortedBy { it.date }
     val pageCount = if (visible.isEmpty()) 1 else (visible.size + PAGE_SIZE - 1) / PAGE_SIZE
-    // Keep the page in range if the list shrinks (removal, or switching to Unread)
     if (currentPage > pageCount - 1) currentPage = pageCount - 1
     val pageItems = visible.drop(currentPage * PAGE_SIZE).take(PAGE_SIZE)
 
@@ -64,7 +70,7 @@ fun ArticlesScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(
                     onClick = { unreadOnly = false; currentPage = 0 },
                     selected = !unreadOnly,
@@ -75,92 +81,134 @@ fun ArticlesScreen(
                     selected = unreadOnly,
                     label = { Text(s.filterUnread) }
                 )
+                Spacer(Modifier.weight(1f))
+                // newest/oldest sort toggle
+                FilterChip(
+                    onClick = { newestFirst = !newestFirst; currentPage = 0 },
+                    selected = true,
+                    label = { Text(if (newestFirst) s.sortNewest else s.sortOldest) }
+                )
             }
 
             Spacer(Modifier.height(8.dp))
 
             // The Box (not the Card) is weighted so the card keeps its natural height
-            // and the pagination row stays pinned at the bottom
+            // and the pagination controls stay pinned at the bottom
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            Card(
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column {
-                    pageItems.forEach { item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .combinedClickable(
-                                    onClick = { onArticleClick(item.id) },
-                                    onLongClick = { showRemoveDialog = item.id }
-                                )
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                Card(
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column {
+                        pageItems.forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        onClick = { onArticleClick(item.id) },
+                                        onLongClick = { showRemoveDialog = item.id }
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Read status marker: ● new (never opened), ◐ reading, ✓ read
+                                val (marker, markerColor) = when (item.readLabel) {
+                                    "read" -> "✓" to MaterialTheme.colorScheme.secondary
+                                    "reading" -> "◐" to MaterialTheme.colorScheme.primary
+                                    else -> "●" to MaterialTheme.colorScheme.primary
+                                }
                                 Text(
-                                    item.title,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    // read titles are lighter so unread ones stand out
-                                    color = if (item.isRead) MaterialTheme.colorScheme.onSurfaceVariant
-                                            else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    marker,
+                                    color = markerColor,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.width(26.dp)
                                 )
-                                Text(
-                                    buildString {
-                                        append("${item.author} · ${item.date}")
-                                        when (item.readLabel) {
-                                            "read" -> append(" · ${s.markRead}")
-                                            "reading" -> append(" · ${s.markReading}")
-                                        }
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                )
-                            }
-                            if (item.readLabel == "read") {
-                                Text("✓", style = MaterialTheme.typography.titleMedium)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        item.title,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        // read titles are lighter so unread ones stand out
+                                        color = if (item.isRead) MaterialTheme.colorScheme.onSurfaceVariant
+                                                else MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = if (item.readLabel == null) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        buildString {
+                                            append("${item.author} · ${item.date}")
+                                            when (item.readLabel) {
+                                                "read" -> append(" · ${s.markRead}")
+                                                "reading" -> append(" · ${s.markReading}")
+                                                else -> append(" · ${s.markUnread}")
+                                            }
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-            }
 
-            // Prominent bottom pager: two large buttons + a bold page counter.
-            // Flat (no elevation/shadow) with a hairline border — soft shadows read
-            // as ugly gradients on the Kaleido e-ink panel.
+            Spacer(Modifier.height(8.dp))
+
+            // Prominent bottom pager. Flat (no elevation/shadow) with a hairline border —
+            // soft shadows read as ugly gradients on the Kaleido e-ink panel.
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = { if (currentPage > 0) currentPage-- },
-                        enabled = currentPage > 0,
-                        modifier = Modifier.weight(1f).height(52.dp)
-                    ) { Text(s.prevPage, style = MaterialTheme.typography.titleMedium) }
-                    Text(
-                        "${currentPage + 1} / $pageCount",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Button(
-                        onClick = { if (currentPage < pageCount - 1) currentPage++ },
-                        enabled = currentPage < pageCount - 1,
-                        modifier = Modifier.weight(1f).height(52.dp)
-                    ) { Text(s.nextPage, style = MaterialTheme.typography.titleMedium) }
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = { if (currentPage > 0) currentPage-- },
+                            enabled = currentPage > 0,
+                            modifier = Modifier.weight(1f).height(52.dp)
+                        ) { Text(s.prevPage, style = MaterialTheme.typography.titleMedium) }
+                        Text(
+                            "${currentPage + 1} / $pageCount",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Button(
+                            onClick = { if (currentPage < pageCount - 1) currentPage++ },
+                            enabled = currentPage < pageCount - 1,
+                            modifier = Modifier.weight(1f).height(52.dp)
+                        ) { Text(s.nextPage, style = MaterialTheme.typography.titleMedium) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = { currentPage = 0 },
+                            enabled = currentPage > 0,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(s.toStart) }
+                        OutlinedButton(
+                            onClick = { showDateDialog = true },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(s.pickDate) }
+                        OutlinedButton(
+                            onClick = { currentPage = pageCount - 1 },
+                            enabled = currentPage < pageCount - 1,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(s.toEnd) }
+                    }
                 }
             }
         }
@@ -187,6 +235,35 @@ fun ArticlesScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { showRemoveDialog = null }) { Text(s.cancel) }
+                }
+            )
+        }
+
+        if (showDateDialog) {
+            var jumpDate by remember { mutableStateOf(pageItems.firstOrNull()?.date ?: "") }
+            AlertDialog(
+                onDismissRequest = { showDateDialog = false },
+                title = { Text(s.pickDateTitle) },
+                text = {
+                    OutlinedTextField(
+                        value = jumpDate,
+                        onValueChange = { jumpDate = it },
+                        singleLine = true,
+                        label = { Text(s.ymd) }
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        // land on the page holding the first article on the chosen side of the date
+                        val idx = visible.indexOfFirst {
+                            if (newestFirst) it.date <= jumpDate else it.date >= jumpDate
+                        }
+                        currentPage = (if (idx < 0) pageCount - 1 else idx / PAGE_SIZE)
+                        showDateDialog = false
+                    }) { Text(s.jump) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDateDialog = false }) { Text(s.cancel) }
                 }
             )
         }

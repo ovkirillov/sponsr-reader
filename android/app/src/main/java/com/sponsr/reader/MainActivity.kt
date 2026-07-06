@@ -20,6 +20,7 @@ import com.sponsr.reader.ui.articles.ArticleListItem
 import com.sponsr.reader.ui.articles.ArticlesScreen
 import com.sponsr.reader.ui.bookmarks.BookmarkItem
 import com.sponsr.reader.ui.bookmarks.BookmarksScreen
+import com.sponsr.reader.ui.help.HelpScreen
 import com.sponsr.reader.ui.home.HomeScreen
 import com.sponsr.reader.ui.login.LoginScreen
 import com.sponsr.reader.ui.reader.ReaderScreen
@@ -148,8 +149,13 @@ class MainActivity : ComponentActivity() {
                     navHints = navHints,
                     onNavHintsChange = { vm.setNavHints(it) },
                     language = language,
-                    onLanguageChange = { vm.setLanguage(it) }
+                    onLanguageChange = { vm.setLanguage(it) },
+                    onHelpClick = { navController.navigate("help") }
                 )
+            }
+
+            composable("help") {
+                HelpScreen(onBackClick = { navController.popBackStack() })
             }
 
             composable("login") {

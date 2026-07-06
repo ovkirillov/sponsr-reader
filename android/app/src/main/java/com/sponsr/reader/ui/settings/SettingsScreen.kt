@@ -1,5 +1,6 @@
 package com.sponsr.reader.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +27,8 @@ fun SettingsScreen(
     navHints: Boolean,
     onNavHintsChange: (Boolean) -> Unit,
     language: String,
-    onLanguageChange: (String) -> Unit
+    onLanguageChange: (String) -> Unit,
+    onHelpClick: () -> Unit
 ) {
     val s = LocalStrings.current
     var cleanupDate by remember { mutableStateOf("2026-01-01") }
@@ -43,7 +45,7 @@ fun SettingsScreen(
             TopAppBar(
                 title = { Text(s.settings) },
                 navigationIcon = { TextButton(onClick = onBackClick) { Text("‹") } },
-                actions = { Text("?", style = MaterialTheme.typography.titleLarge) }
+                actions = { TextButton(onClick = onHelpClick) { Text(s.help) } }
             )
         }
     ) { padding ->
@@ -55,7 +57,10 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Card {
+            Card(
+                elevation = CardDefaults.cardElevation(0.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(s.account, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
@@ -99,6 +104,7 @@ fun SettingsScreen(
             }
 
             Card(
+                elevation = CardDefaults.cardElevation(0.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -152,7 +158,10 @@ fun SettingsScreen(
 
             Spacer(Modifier.weight(1f))
 
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+            Card(
+                elevation = CardDefaults.cardElevation(0.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(s.removeOld, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
                     Text(s.removeOldDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
@@ -168,9 +177,15 @@ fun SettingsScreen(
         if (showSyncDialog) {
             AlertDialog(
                 onDismissRequest = { showSyncDialog = false },
-                title = { Text(s.syncSinceTitle(syncSinceDate)) },
-                text = { Text(s.syncSinceText(syncAuthorName, syncSinceDate)) },
-                confirmButton = { TextButton(onClick = { onSyncSince(syncSinceDate, syncAuthorSlug); showSyncDialog = false }) { Text(s.sync) } },
+                // Prominent + flat: a denser tinted background stands out from the page,
+                // with no tonal shadow (shadows look like gradients on the Kaleido panel).
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                tonalElevation = 0.dp,
+                title = { Text(s.syncSinceTitle(syncSinceDate), style = MaterialTheme.typography.titleLarge) },
+                text = { Text(s.syncSinceText(syncAuthorName, syncSinceDate), style = MaterialTheme.typography.bodyLarge) },
+                confirmButton = {
+                    Button(onClick = { onSyncSince(syncSinceDate, syncAuthorSlug); showSyncDialog = false }) { Text(s.sync) }
+                },
                 dismissButton = { TextButton(onClick = { showSyncDialog = false }) { Text(s.cancel) } }
             )
         }

@@ -184,7 +184,7 @@ fun ReaderScreen(
                     .fillMaxHeight(0.28f)
                     .align(Alignment.TopCenter)
                     .clickable(interactionSource = topSource, indication = null) { turnPage(-1, s.hintPrevPage) }
-            ) { if (showHints && topPressed) Box(Modifier.fillMaxSize().background(Color(0x407257D8))) }
+            ) { if (showHints && topPressed) ZoneTint(Color(0x407257D8)) }
 
             val midSource = remember { MutableInteractionSource() }
             val midPressed by midSource.collectIsPressedAsState()
@@ -194,7 +194,7 @@ fun ReaderScreen(
                     .fillMaxHeight(0.42f)
                     .align(Alignment.Center)
                     .clickable(interactionSource = midSource, indication = null) { turnPage(1, s.hintNextPage) }
-            ) { if (showHints && midPressed) Box(Modifier.fillMaxSize().background(Color(0x407257D8))) }
+            ) { if (showHints && midPressed) ZoneTint(Color(0x407257D8)) }
 
             val botSource = remember { MutableInteractionSource() }
             val botPressed by botSource.collectIsPressedAsState()
@@ -204,7 +204,7 @@ fun ReaderScreen(
                     .height(86.dp)
                     .align(Alignment.BottomCenter)
                     .clickable(interactionSource = botSource, indication = null) { showMenu = !showMenu }
-            ) { if (showHints && botPressed) Box(Modifier.fillMaxSize().background(Color(0x40277A54))) }
+            ) { if (showHints && botPressed) ZoneTint(Color(0x40277A54)) }
 
             AnimatedVisibility(
                 visible = hintText.isNotEmpty(),
@@ -252,6 +252,17 @@ fun ReaderScreen(
  * landscape column-width = 50vw-G ⇒ two columns per viewport, page stride 100vw.
  * Page N therefore starts exactly at scrollLeft = N * innerWidth.
  */
+/** Rounded, inset tap-zone feedback tint (sharp rectangles look crude on e-ink). */
+@Composable
+private fun ZoneTint(color: Color) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(6.dp)
+            .background(color, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+    )
+}
+
 private fun escapeHtml(s: String): String =
     s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 

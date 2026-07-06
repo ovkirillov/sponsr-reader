@@ -1,3 +1,6 @@
+import java.text.SimpleDateFormat
+import java.util.Date
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,8 +16,13 @@ android {
         applicationId = "com.sponsr.reader"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+        // Build date shown on the Help & About screen
+        buildConfigField(
+            "String", "BUILD_DATE",
+            "\"${SimpleDateFormat("yyyy-MM-dd").format(Date())}\""
+        )
     }
 
     buildTypes {
@@ -35,6 +43,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

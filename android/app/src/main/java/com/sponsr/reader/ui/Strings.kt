@@ -49,7 +49,13 @@ data class Strings(
     val bookmarksTitle: String, val searchBookmarks: String,
     val filterHighlights: String, val filterBookmarks: String, val filterNotes: String,
     val removeBookmarkTitle: String, val removeBookmarkText: String,
-    val page: String, val keptLocally: String, val hasNote: String
+    val page: String, val keptLocally: String, val hasNote: String,
+    // sort / pager / help
+    val sortNewest: String, val sortOldest: String,
+    val toStart: String, val toEnd: String, val pickDate: String, val pickDateTitle: String, val jump: String,
+    val help: String, val helpTitle: String, val versionLabel: String, val built: String,
+    val tapZonesTitle: String, val aboutText: String, val zonesNote: String,
+    val markUnread: String
 )
 
 val enStrings = Strings(
@@ -91,7 +97,15 @@ val enStrings = Strings(
     bookmarksTitle = "Bookmarks", searchBookmarks = "Search bookmark text, note, date",
     filterHighlights = "Highlights", filterBookmarks = "Bookmarks", filterNotes = "Notes",
     removeBookmarkTitle = "Remove bookmark", removeBookmarkText = "Delete this bookmark/highlight? This cannot be undone.",
-    page = "page", keptLocally = "kept locally", hasNote = "has note"
+    page = "page", keptLocally = "kept locally", hasNote = "has note",
+    sortNewest = "Newest first", sortOldest = "Oldest first",
+    toStart = "⏮ Start", toEnd = "End ⏭", pickDate = "Pick date", pickDateTitle = "Jump to date", jump = "Go",
+    help = "Help", helpTitle = "Help & About",
+    versionLabel = "Version", built = "Built",
+    tapZonesTitle = "Reading page — tap zones",
+    aboutText = "Offline-first reader for your sponsr.ru subscriptions.",
+    zonesNote = "On the reading page the screen is split into invisible horizontal bands:",
+    markUnread = "new"
 )
 
 val ruStrings = Strings(
@@ -133,7 +147,15 @@ val ruStrings = Strings(
     bookmarksTitle = "Закладки", searchBookmarks = "Поиск по тексту, заметке, дате",
     filterHighlights = "Цитаты", filterBookmarks = "Закладки", filterNotes = "Заметки",
     removeBookmarkTitle = "Удалить закладку", removeBookmarkText = "Удалить эту закладку/цитату? Это действие необратимо.",
-    page = "стр.", keptLocally = "сохранено локально", hasNote = "есть заметка"
+    page = "стр.", keptLocally = "сохранено локально", hasNote = "есть заметка",
+    sortNewest = "Сначала новые", sortOldest = "Сначала старые",
+    toStart = "⏮ В начало", toEnd = "В конец ⏭", pickDate = "Выбрать дату", pickDateTitle = "Перейти к дате", jump = "Перейти",
+    help = "Справка", helpTitle = "Справка и о приложении",
+    versionLabel = "Версия", built = "Собрано",
+    tapZonesTitle = "Страница чтения — зоны нажатий",
+    aboutText = "Офлайн-читалка ваших подписок sponsr.ru.",
+    zonesNote = "На странице чтения экран разбит на невидимые горизонтальные полосы:",
+    markUnread = "новое"
 )
 
 /** Current UI string table. Default English; MainActivity overrides from the language pref. */

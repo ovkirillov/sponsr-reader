@@ -62,23 +62,33 @@ class LiveSync(private val db: SponsrDatabase) {
     private var paywalled = 0
     private val errors = mutableListOf<String>()
     private var authFailed = false
+    private var onProgress: suspend (Int, Int) -> Unit = { _, _ -> }
 
     /**
      * @param sinceDate optional lower bound on post date; posts before it are skipped.
      * @param authorSlug optional filter: sync only this project (Settings author picker).
+     * @param onProgress reports (imported, fetched) after each stored article, for a live counter.
+     *
+     * Bulk mode (an explicit "Sync all from date", i.e. a date and/or a single author is given)
+     * pages through each author's list back to sinceDate with NO per-author article cap — bounded
+     * only by the date and a high global request ceiling. Routine "Sync now" (no date) stays gentle.
      */
-    suspend fun run(sinceDate: Date?, authorSlug: String? = null): Summary {
+    suspend fun run(
+        sinceDate: Date?,
+        authorSlug: String? = null,
+        onProgress: suspend (imported: Int, fetched: Int) -> Unit = { _, _ -> }
+    ): Summary {
+        this.onProgress = onProgress
         val existingIds = db.articleDao().getAllIds().toMutableSet()
         val today = dateOnlyFormat.format(Date())
+        val bulk = sinceDate != null || authorSlug != null
+        maxRequests = if (bulk) MAX_REQUESTS_BULK else MAX_REQUESTS
 
         // A single-author run doesn't need the home feed at all — one request less.
-        // It's an explicit "sync this author from date", so lift the gentle 5-post
-        // cap and page through the author's list back to sinceDate.
         if (authorSlug != null) {
-            maxRequests = MAX_REQUESTS_TARGETED
             val known = db.authorDao().getAll().find { it.slug == authorSlug }
             try {
-                syncProject(ProjectRef(authorSlug, known?.name ?: authorSlug), existingIds, sinceDate, today, targeted = true)
+                syncProject(ProjectRef(authorSlug, known?.name ?: authorSlug), existingIds, sinceDate, today, bulk = true)
             } catch (e: AuthException) {
                 authFailed = true
             } catch (e: Exception) {
@@ -104,7 +114,7 @@ class LiveSync(private val db: SponsrDatabase) {
         for (project in targets) {
             if (authFailed || requestCount >= maxRequests) break
             try {
-                syncProject(project, existingIds, sinceDate, today)
+                syncProject(project, existingIds, sinceDate, today, bulk = bulk)
             } catch (e: AuthException) {
                 authFailed = true
                 break
@@ -153,10 +163,11 @@ class LiveSync(private val db: SponsrDatabase) {
         existingIds: MutableSet<String>,
         sinceDate: Date?,
         today: String,
-        targeted: Boolean = false
+        bulk: Boolean = false
     ) {
-        val perAuthorCap = if (targeted) MAX_NEW_PER_AUTHOR_TARGETED else MAX_NEW_PER_AUTHOR
-        val maxPages = if (targeted) MAX_LIST_PAGES else 1
+        // Bulk = explicit "sync all from date": no per-author cap, page back to the date.
+        val perAuthorCap = if (bulk) Int.MAX_VALUE else MAX_NEW_PER_AUTHOR
+        val maxPages = if (bulk) MAX_LIST_PAGES else 1
         var importedForAuthor = 0
         var prevFirstId: String? = null
 
@@ -193,6 +204,7 @@ class LiveSync(private val db: SponsrDatabase) {
                 existingIds.add(id)
                 imported++
                 importedForAuthor++
+                onProgress(imported, fetched)
             }
         }
     }
@@ -424,10 +436,11 @@ class LiveSync(private val db: SponsrDatabase) {
         const val TAG = "SponsrLiveSync"
         private const val MAX_REQUESTS = 40
         private const val MAX_NEW_PER_AUTHOR = 5
-        // A targeted single-author "sync from date" is allowed to work harder.
-        private const val MAX_REQUESTS_TARGETED = 80
-        private const val MAX_NEW_PER_AUTHOR_TARGETED = 60
-        private const val MAX_LIST_PAGES = 20
+        // Bulk "sync all from date": no article cap; only the date and this high request
+        // ceiling bound the crawl (worst case ~1000 * ~1.5s ≈ 25 min, but dedup + the date
+        // stop it far sooner in practice).
+        private const val MAX_REQUESTS_BULK = 1000
+        private const val MAX_LIST_PAGES = 200
         private const val RATE_LIMIT_MS = 1200L
         private const val RATE_JITTER_MS = 600L
         private val NEXT_DATA_RE = Regex(

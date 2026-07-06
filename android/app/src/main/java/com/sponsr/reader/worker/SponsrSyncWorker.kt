@@ -143,7 +143,9 @@ class SponsrSyncWorker(
     /** Live mode: fetch new articles straight from sponsr.ru using the user's own session. */
     private suspend fun runLiveSync(sinceDate: Date?, authorFilter: String?): Result {
         val db = SponsrDatabase.getInstance(applicationContext)
-        val result = LiveSync(db).run(sinceDate, authorFilter)
+        val result = LiveSync(db).run(sinceDate, authorFilter) { imported, fetched ->
+            setProgress(workDataOf(KEY_PROGRESS_IMPORTED to imported, KEY_PROGRESS_FETCHED to fetched))
+        }
 
         if (result.authFailed) {
             return fail("Session expired — please log in again")
@@ -267,6 +269,8 @@ class SponsrSyncWorker(
         const val KEY_AUTHOR = "author_slug"
         const val KEY_MESSAGE = "message"
         const val KEY_IMPORTED = "imported"
+        const val KEY_PROGRESS_IMPORTED = "progress_imported"
+        const val KEY_PROGRESS_FETCHED = "progress_fetched"
         const val KEY_MODE = "mode"
         const val MODE_LIVE = "live"
         const val MODE_LOCAL = "local"

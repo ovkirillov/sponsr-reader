@@ -181,7 +181,11 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun describeSync(info: WorkInfo): String = when (info.state) {
         WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> "Sync queued…"
-        WorkInfo.State.RUNNING -> "Sync running…"
+        WorkInfo.State.RUNNING -> {
+            val imported = info.progress.getInt(SponsrSyncWorker.KEY_PROGRESS_IMPORTED, -1)
+            val fetched = info.progress.getInt(SponsrSyncWorker.KEY_PROGRESS_FETCHED, -1)
+            if (imported >= 0) "Syncing… $imported new (checked $fetched)" else "Sync running…"
+        }
         WorkInfo.State.SUCCEEDED ->
             info.outputData.getString(SponsrSyncWorker.KEY_MESSAGE) ?: "Sync finished"
         WorkInfo.State.FAILED ->
