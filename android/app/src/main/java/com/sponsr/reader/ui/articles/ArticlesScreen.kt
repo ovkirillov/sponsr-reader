@@ -12,12 +12,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sponsr.reader.ui.BackButton
 import com.sponsr.reader.ui.LocalStrings
 import kotlinx.coroutines.launch
 
-// 4 two-line rows always fit above the pagination controls on small phones (design: no scrolling)
-private const val PAGE_SIZE = 4
+// Initial guess only — the real per-page count is measured from the available height
+private const val DEFAULT_PAGE_SIZE = 4
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -43,6 +44,9 @@ fun ArticlesScreen(
     var showDateDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    // measured below from the available list height so whole rows always fit
+    var pageSize by remember { mutableStateOf(DEFAULT_PAGE_SIZE) }
+    val rowH = com.sponsr.reader.ui.listRowHeight()
 
     val searched = if (query.isBlank()) articles else articles.filter {
         it.title.contains(query, true) || it.author.contains(query, true) || it.date.contains(query, true)
@@ -50,9 +54,9 @@ fun ArticlesScreen(
     val filtered = if (unreadOnly) searched.filter { !it.isRead } else searched
     // dates are yyyy-MM-dd strings, so lexicographic order == chronological order
     val visible = if (sortNewest) filtered.sortedByDescending { it.date } else filtered.sortedBy { it.date }
-    val pageCount = if (visible.isEmpty()) 1 else (visible.size + PAGE_SIZE - 1) / PAGE_SIZE
+    val pageCount = if (visible.isEmpty()) 1 else (visible.size + pageSize - 1) / pageSize
     val curPage = page.coerceIn(0, pageCount - 1)
-    val pageItems = visible.drop(curPage * PAGE_SIZE).take(PAGE_SIZE)
+    val pageItems = visible.drop(curPage * pageSize).take(pageSize)
 
     Scaffold(
         topBar = {
@@ -94,9 +98,10 @@ fun ArticlesScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // The Box (not the Card) is weighted so the card keeps its natural height
-            // and the pagination controls stay pinned at the bottom
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            // Measure the available height and fit a whole number of fixed-height rows.
+            BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                val fit = maxOf(1, (maxHeight.value / rowH.value).toInt())
+                LaunchedEffect(fit) { if (fit != pageSize) pageSize = fit }
                 Card(
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -106,11 +111,12 @@ fun ArticlesScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .height(rowH)
                                     .combinedClickable(
                                         onClick = { onArticleClick(item.id) },
                                         onLongClick = { showRemoveDialog = item.id }
                                     )
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 // Read status marker: ● new (never opened), ◐ reading, ✓ read
@@ -159,57 +165,29 @@ fun ArticlesScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // Prominent bottom pager. Flat (no elevation/shadow) with a hairline border —
-            // soft shadows read as ugly gradients on the Kaleido e-ink panel.
+            // Single-row icon pager: first · prev · N/M · next · last · pick-date.
+            // Flat (hairline border, no shadow) — shadows look like gradients on Kaleido e-ink.
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = { onPageChange(curPage - 1) },
-                            enabled = curPage > 0,
-                            modifier = Modifier.weight(1f).height(52.dp)
-                        ) { Text(s.prevPage, style = MaterialTheme.typography.titleMedium) }
-                        Text(
-                            "${curPage + 1} / $pageCount",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Button(
-                            onClick = { onPageChange(curPage + 1) },
-                            enabled = curPage < pageCount - 1,
-                            modifier = Modifier.weight(1f).height(52.dp)
-                        ) { Text(s.nextPage, style = MaterialTheme.typography.titleMedium) }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedButton(
-                            onClick = { onPageChange(0) },
-                            enabled = curPage > 0,
-                            modifier = Modifier.weight(1f)
-                        ) { Text(s.toStart) }
-                        OutlinedButton(
-                            onClick = { showDateDialog = true },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(s.pickDate) }
-                        OutlinedButton(
-                            onClick = { onPageChange(pageCount - 1) },
-                            enabled = curPage < pageCount - 1,
-                            modifier = Modifier.weight(1f)
-                        ) { Text(s.toEnd) }
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PagerIcon("⏮", enabled = curPage > 0) { onPageChange(0) }
+                    PagerIcon("◀", enabled = curPage > 0) { onPageChange(curPage - 1) }
+                    Text(
+                        "${curPage + 1}/$pageCount",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    PagerIcon("▶", enabled = curPage < pageCount - 1) { onPageChange(curPage + 1) }
+                    PagerIcon("⏭", enabled = curPage < pageCount - 1) { onPageChange(pageCount - 1) }
+                    PagerIcon("📅", enabled = true) { showDateDialog = true }
                 }
             }
         }
@@ -254,13 +232,21 @@ fun ArticlesScreen(
                         val idx = visible.indexOfFirst {
                             if (sortNewest) it.date <= jumpDate else it.date >= jumpDate
                         }
-                        onPageChange(if (idx < 0) pageCount - 1 else idx / PAGE_SIZE)
+                        onPageChange(if (idx < 0) pageCount - 1 else idx / pageSize)
                         showDateDialog = false
                     }) { Text(s.jump) }
                 },
                 dismissButton = { TextButton(onClick = { showDateDialog = false }) { Text(s.cancel) } }
             )
         }
+    }
+}
+
+/** Icon-only pager button: an outlined circle with a single glyph. */
+@Composable
+private fun PagerIcon(glyph: String, enabled: Boolean, onClick: () -> Unit) {
+    OutlinedIconButton(onClick = onClick, enabled = enabled) {
+        Text(glyph, fontSize = 20.sp)
     }
 }
 

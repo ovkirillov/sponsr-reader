@@ -27,8 +27,6 @@ fun HomeScreen(
     recentlyRead: List<RecentItem>,
     syncStatus: String,
     isLoggedIn: Boolean,
-    displayProfile: String,
-    onProfileClick: () -> Unit,
     onArticleClick: (String) -> Unit,
     onArticlesClick: () -> Unit,
     onBookmarksClick: () -> Unit,
@@ -96,7 +94,6 @@ fun HomeScreen(
                     )
                 )
                 AssistChip(onClick = onSyncClick, label = { Text(s.syncNow) }, leadingIcon = { Text("↻", fontSize = 12.sp) })
-                AssistChip(onClick = onProfileClick, label = { Text(displayProfile, maxLines = 1, softWrap = false) })
             }
 
             if (syncStatus.isNotEmpty()) {
@@ -134,33 +131,41 @@ fun HomeScreen(
 
             Text(s.recentlyRead, style = MaterialTheme.typography.titleMedium)
 
-            Card(elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
-                Column {
-                    recentlyRead.forEach { item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onArticleClick(item.id) }
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    "${item.author} · ${item.date}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+            val rowH = com.sponsr.reader.ui.listRowHeight()
+            BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                // Show as many whole rows as fit the remaining height on this device.
+                val fit = maxOf(1, (maxHeight.value / rowH.value).toInt())
+                Card(elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
+                    Column {
+                        recentlyRead.take(fit).forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(rowH)
+                                    .clickable { onArticleClick(item.id) }
+                                    .padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        "${item.author} · ${item.date}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
-                    }
-                    if (recentlyRead.isEmpty()) {
-                        Text(
-                            s.noArticlesYet,
-                            modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (recentlyRead.isEmpty()) {
+                            Text(
+                                s.noArticlesYet,
+                                modifier = Modifier.padding(16.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

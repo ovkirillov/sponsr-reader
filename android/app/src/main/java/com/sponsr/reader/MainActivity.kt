@@ -85,8 +85,6 @@ class MainActivity : ComponentActivity() {
                     recentlyRead = recentItems,
                     syncStatus = listOf(dbNotice, syncStatus).filter { it.isNotEmpty() }.joinToString("\n"),
                     isLoggedIn = isLoggedIn,
-                    displayProfile = displayProfile,
-                    onProfileClick = { vm.cycleDisplayProfile() },
                     onArticleClick = { navController.navigate("reader/$it") },
                     onArticlesClick = { navController.navigate("articles") },
                     onBookmarksClick = { navController.navigate("bookmarks") },
