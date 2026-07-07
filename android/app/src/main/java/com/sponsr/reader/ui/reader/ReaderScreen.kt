@@ -11,6 +11,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -60,6 +62,18 @@ fun ReaderScreen(
     val scope = rememberCoroutineScope()
     var webView by remember { mutableStateOf<WebView?>(null) }
     val baseUrl = packageDir?.let { "file://$it/" } ?: "https://sponsr.ru"
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    var pressZone by remember { mutableStateOf(0) } // 0 none, 1 prev, 2 next, 3 menu
+
+    fun openExternal(url: String) {
+        try {
+            context.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: Exception) { /* no browser / bad url */ }
+    }
 
     // Always shows (used for explicit action confirmation, e.g. bookmarking)
     fun showToast(text: String) {
@@ -193,34 +207,51 @@ fun ReaderScreen(
 
             // Tap zone overlay — consumes all touches, WebView itself never scrolls
             val topSource = remember { MutableInteractionSource() }
-            val topPressed by topSource.collectIsPressedAsState()
+            // Single gesture layer: a tap on a content link opens it externally; otherwise the
+            // vertical zone decides prev / next / menu. (Three clickable overlays used to swallow
+            // every touch, so in-content links like "Watch video online" were never tappable.)
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.28f)
-                    .align(Alignment.TopCenter)
-                    .clickable(interactionSource = topSource, indication = null) { turnPage(-1, s.hintPrevPage) }
-            ) { if (showHints && topPressed) ZoneTint(Color(0x407257D8)) }
-
-            val midSource = remember { MutableInteractionSource() }
-            val midPressed by midSource.collectIsPressedAsState()
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.42f)
-                    .align(Alignment.Center)
-                    .clickable(interactionSource = midSource, indication = null) { turnPage(1, s.hintNextPage) }
-            ) { if (showHints && midPressed) ZoneTint(Color(0x407257D8)) }
-
-            val botSource = remember { MutableInteractionSource() }
-            val botPressed by botSource.collectIsPressedAsState()
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(86.dp)
-                    .align(Alignment.BottomCenter)
-                    .clickable(interactionSource = botSource, indication = null) { showMenu = !showMenu }
-            ) { if (showHints && botPressed) ZoneTint(Color(0x40277A54)) }
+                    .fillMaxSize()
+                    .pointerInput(showHints) {
+                        val botPx = 86.dp.toPx()
+                        detectTapGestures(
+                            onPress = { off ->
+                                if (showHints) {
+                                    pressZone = when {
+                                        off.y < size.height * 0.28f -> 1
+                                        off.y > size.height - botPx -> 3
+                                        else -> 2
+                                    }
+                                    tryAwaitRelease()
+                                    pressZone = 0
+                                }
+                            },
+                            onTap = { off ->
+                                val cx = off.x / density
+                                val cy = off.y / density
+                                val yTop = off.y < size.height * 0.28f
+                                val yBot = off.y > size.height - botPx
+                                webView?.evaluateJavascript("hrefAt($cx,$cy)") { raw ->
+                                    val href = raw?.trim('"')?.takeIf { it.isNotBlank() && it != "null" }
+                                    if (href != null) openExternal(href)
+                                    else when {
+                                        yTop -> turnPage(-1, s.hintPrevPage)
+                                        yBot -> showMenu = !showMenu
+                                        else -> turnPage(1, s.hintNextPage)
+                                    }
+                                }
+                            }
+                        )
+                    }
+            ) {
+                if (showHints && pressZone == 1)
+                    Box(Modifier.fillMaxWidth().fillMaxHeight(0.28f).align(Alignment.TopCenter)) { ZoneTint(Color(0x407257D8)) }
+                if (showHints && pressZone == 2)
+                    Box(Modifier.fillMaxWidth().fillMaxHeight(0.42f).align(Alignment.Center)) { ZoneTint(Color(0x407257D8)) }
+                if (showHints && pressZone == 3)
+                    Box(Modifier.fillMaxWidth().height(86.dp).align(Alignment.BottomCenter)) { ZoneTint(Color(0x40277A54)) }
+            }
 
             AnimatedVisibility(
                 visible = hintText.isNotEmpty(),
@@ -357,6 +388,10 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
   .post-video, iframe { max-width: 100%; break-inside: avoid; }
   #meta { color: #6d675c; font-size: 13px; margin-bottom: 0.9em; }
   #title { font-size: 22px; font-weight: 700; line-height: 1.25; margin-bottom: 0.35em; }
+  .video-wrap { break-inside: avoid; }
+  .video-link { display: block; text-decoration: none; color: #7257D8; }
+  .video-link img { display: block; width: 100%; border-radius: 8px; }
+  .video-label { display: block; margin-top: 6px; font-weight: 600; }
 </style>
 <script>
   function el() { return document.getElementById('content'); }
@@ -366,6 +401,12 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
     return Math.max(1, Math.ceil(el().scrollWidth / stride() - 0.02));
   }
   function goTo(p) { el().scrollLeft = Math.round(p * stride()); }
+  // href of an anchor at viewport point (x,y) in CSS px, walking up from the hit element
+  function hrefAt(x, y) {
+    var e = document.elementFromPoint(x, y);
+    while (e) { if (e.tagName === 'A' && e.getAttribute('href')) return e.href; e = e.parentElement; }
+    return '';
+  }
 </script>
 </head><body>
 <div id="content">

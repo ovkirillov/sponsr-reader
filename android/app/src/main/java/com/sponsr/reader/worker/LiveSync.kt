@@ -317,7 +317,11 @@ class LiveSync(private val db: SponsrDatabase) {
                 contentHtml = "", plainText = "")
         }
 
-        val cleaned = cleanBody(bodyHtml)
+        var cover = pp?.getAsJsonObject("post")?.optString("image")
+        if (cover.isNullOrBlank()) cover = metaContent(doc, "og:image")
+        val coverAbs = cover?.let { absolutizeMedia(it) }
+
+        val cleaned = cleanBody(bodyHtml, sourceUrl, coverAbs)
         return Extracted(
             postId = postId!!,
             title = title!!,
@@ -347,14 +351,24 @@ class LiveSync(private val db: SponsrDatabase) {
         return obj?.optString("text")?.takeIf { it.isNotBlank() } ?: ""
     }
 
-    /** Sanitize body html like python clean_body(): strip scripts/handlers, absolutize media, replace video iframes. */
-    private fun cleanBody(bodyHtml: String): org.jsoup.nodes.Document {
+    private fun absolutizeMedia(src: String): String =
+        if (src.startsWith("http://") || src.startsWith("https://") || src.startsWith("data:")) src
+        else "https://media.sponsr.ru/" + src.trimStart('/')
+
+    /**
+     * Sanitize body html like python clean_body(): strip scripts/handlers, absolutize media.
+     * Each video iframe becomes a tappable card — poster thumbnail + "Watch video online" —
+     * linking to the article page on sponsr.ru (plays there in the user's session).
+     */
+    private fun cleanBody(bodyHtml: String, articleUrl: String, coverUrl: String?): org.jsoup.nodes.Document {
         val doc = Jsoup.parseBodyFragment(bodyHtml)
         doc.select("script, style, link, noscript, form, input, button").remove()
         for (iframe in doc.select("iframe")) {
-            val src = iframe.attr("src")
-            val para = Element("p").addClass("video-link")
-            para.appendChild(Element("a").attr("href", src).text("▶ Watch video online"))
+            val link = Element("a").addClass("video-link").attr("href", articleUrl)
+            if (!coverUrl.isNullOrBlank()) link.appendChild(Element("img").attr("src", coverUrl).attr("alt", "video"))
+            link.appendElement("span").addClass("video-label").text("▶ Watch video online")
+            val para = Element("p").addClass("video-wrap")
+            para.appendChild(link)
             val wrapper = iframe.parents().firstOrNull { it.tagName() == "div" && it.hasClass("post-video") }
             (wrapper ?: iframe).replaceWith(para)
         }

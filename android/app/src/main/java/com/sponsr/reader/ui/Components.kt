@@ -39,6 +39,7 @@ fun BackButton(onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.size(44.dp)
     ) {
-        Text("←", fontSize = 24.sp, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+        // Simple left-pointing triangle (like the system back glyph)
+        Text("◀", fontSize = 18.sp)
     }
 }

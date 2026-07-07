@@ -209,19 +209,29 @@ def extract(html: str, rules: dict, source_url: str) -> ParsedArticle | None:
 
 # ------------------------------------------------------------------ cleaning
 
-def clean_body(body_html: str) -> BeautifulSoup:
-    """Sanitize the extracted body: drop scripts/handlers, absolutize media URLs."""
+def clean_body(body_html: str, article_url: str = "", cover_url: str | None = None) -> BeautifulSoup:
+    """Sanitize the extracted body: drop scripts/handlers, absolutize media URLs.
+
+    Video iframes (kinescope etc.) render "Access denied" offline (referer check), so each
+    becomes a tappable card — poster thumbnail + "Watch video online" — linking to the
+    article page on sponsr.ru where it plays in the user's session.
+    """
     soup = BeautifulSoup(body_html, "lxml")
     for tag in soup.find_all(STRIP_TAGS):
         tag.decompose()
-    # Video iframes (kinescope etc.) render "Access denied" offline (referer check);
-    # swap each for a plain link to the embed URL. Unwrap the post-video wrapper too.
     for iframe in soup.find_all("iframe"):
-        src = iframe.get("src") or ""
         para = soup.new_tag("p")
-        para["class"] = "video-link"
-        anchor = soup.new_tag("a", href=src)
-        anchor.string = "▶ Watch video online"
+        para["class"] = "video-wrap"
+        anchor = soup.new_tag("a", href=article_url or (iframe.get("src") or ""))
+        anchor["class"] = "video-link"
+        if cover_url:
+            img = soup.new_tag("img", src=cover_url)
+            img["alt"] = "video"
+            anchor.append(img)
+        label = soup.new_tag("span")
+        label["class"] = "video-label"
+        label.string = "▶ Watch video online"
+        anchor.append(label)
         para.append(anchor)
         wrapper = iframe.find_parent("div", class_="post-video")
         (wrapper or iframe).replace_with(para)
@@ -323,7 +333,7 @@ def parse_samples_dir(samples_dir: Path, with_assets: bool = False, force: bool 
             index.append(json.loads(package_dir.joinpath("article.json").read_text(encoding="utf-8")))
             continue
 
-        body_soup = clean_body(article.body_html)
+        body_soup = clean_body(article.body_html, article.source_url, article.cover_image)
         if with_assets:
             stats["assets"] += download_assets(article, body_soup, package_dir)
         article.plain_text = body_soup.get_text(" ", strip=True)

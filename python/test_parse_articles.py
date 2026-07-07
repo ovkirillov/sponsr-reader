@@ -128,12 +128,14 @@ class TestKnownArticle:
         assert "Bharat Small Reactors" in article.body_html
 
     def test_video_iframe_becomes_link(self, article: ParsedArticle):
-        # Offline the iframe is replaced by a video-link anchor pointing at the embed
-        html = body_fragment(clean_body(article.body_html))
+        # Offline the iframe becomes a video card linking to the article page
+        html = body_fragment(clean_body(article.body_html, article.source_url, article.cover_image))
         assert "<iframe" not in html.lower()
         assert 'class="video-link"' in html
-        assert "kinescope.io" in html
+        assert article.source_url in html
         assert "▶ Watch video online" in html
+        # poster thumbnail is included
+        assert "<img" in html
 
 
 class TestCleaning:
@@ -160,13 +162,17 @@ class TestCleaning:
     def test_video_iframe_replaced_with_link(self):
         soup = clean_body(
             '<div class="post-video" contenteditable="false">'
-            '<iframe src="https://kinescope.io/xyz"></iframe></div>'
+            '<iframe src="https://kinescope.io/xyz"></iframe></div>',
+            article_url="https://sponsr.ru/proj/123/",
+            cover_url="https://media.sponsr.ru/poster.jpg",
         )
         html = body_fragment(soup)
         assert "<iframe" not in html.lower()
         assert "post-video" not in html
         assert 'class="video-link"' in html
-        assert 'href="https://kinescope.io/xyz"' in html
+        # link points at the article page, not the raw embed; poster shown
+        assert 'href="https://sponsr.ru/proj/123/"' in html
+        assert 'src="https://media.sponsr.ru/poster.jpg"' in html
 
     def test_relative_image_srcs_absolutized(self):
         soup = clean_body('<p>x</p><img src="/images/a/b.jpg">')
