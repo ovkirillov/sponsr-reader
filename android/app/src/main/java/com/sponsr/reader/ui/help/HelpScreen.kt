@@ -30,7 +30,7 @@ fun HelpScreen(onBackClick: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(s.helpTitle) },
-                navigationIcon = { TextButton(onClick = onBackClick) { Text("‹") } }
+                navigationIcon = { com.sponsr.reader.ui.BackButton(onBackClick) }
             )
         }
     ) { padding ->

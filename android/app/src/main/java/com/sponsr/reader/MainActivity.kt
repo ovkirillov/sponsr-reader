@@ -55,6 +55,12 @@ class MainActivity : ComponentActivity() {
         val dbNotice by vm.dbNotice.collectAsState()
         val subscriptions by vm.subscriptions.collectAsState()
         val readProgress by vm.readProgress.collectAsState()
+        val recentlyRead by vm.recentlyRead.collectAsState()
+        val displayProfile by vm.displayProfile.collectAsState()
+        val artPage by vm.articlesPage.collectAsState()
+        val artSortNewest by vm.articlesSortNewest.collectAsState()
+        val artUnread by vm.articlesUnreadOnly.collectAsState()
+        val artQuery by vm.articlesQuery.collectAsState()
         val language by vm.language.collectAsState()
         val s = if (language == "en") com.sponsr.reader.ui.enStrings else com.sponsr.reader.ui.ruStrings
 
@@ -62,18 +68,25 @@ class MainActivity : ComponentActivity() {
         NavHost(navController = navController, startDestination = "home") {
 
             composable("home") {
-                val readItems = articles.take(3).map { art ->
+                val recentItems = recentlyRead.map { art ->
                     val author = authors.find { it.id == art.authorId }
-                    art.title to "${author?.name ?: "?"} · ${s.localSuffix}"
+                    com.sponsr.reader.ui.home.RecentItem(
+                        id = art.id,
+                        title = art.title,
+                        author = author?.name ?: "?",
+                        date = (art.publishedAt ?: art.capturedAt).take(10)
+                    )
                 }
                 HomeScreen(
                     storedArticles = articles.size,
                     bookmarksCount = bookmarks.size,
                     newArticles = articles.size,
                     newAuthors = authors.size,
-                    recentlyRead = readItems,
+                    recentlyRead = recentItems,
                     syncStatus = listOf(dbNotice, syncStatus).filter { it.isNotEmpty() }.joinToString("\n"),
                     isLoggedIn = isLoggedIn,
+                    displayProfile = displayProfile,
+                    onProfileClick = { vm.cycleDisplayProfile() },
                     onArticleClick = { navController.navigate("reader/$it") },
                     onArticlesClick = { navController.navigate("articles") },
                     onBookmarksClick = { navController.navigate("bookmarks") },
@@ -101,6 +114,14 @@ class MainActivity : ComponentActivity() {
                 }
                 ArticlesScreen(
                     articles = items,
+                    page = artPage,
+                    onPageChange = { vm.setArticlesPage(it) },
+                    sortNewest = artSortNewest,
+                    onSortChange = { vm.setArticlesSortNewest(it) },
+                    unreadOnly = artUnread,
+                    onUnreadChange = { vm.setArticlesUnreadOnly(it) },
+                    query = artQuery,
+                    onQueryChange = { vm.setArticlesQuery(it) },
                     onArticleClick = { navController.navigate("reader/$it") },
                     onArticleLongClick = { artId -> vm.removeArticleLocally(artId) },
                     onRestoreArticle = { artId -> vm.restoreArticleLocally(artId) },
@@ -150,6 +171,8 @@ class MainActivity : ComponentActivity() {
                     onNavHintsChange = { vm.setNavHints(it) },
                     language = language,
                     onLanguageChange = { vm.setLanguage(it) },
+                    displayProfile = displayProfile,
+                    onProfileClick = { vm.cycleDisplayProfile() },
                     onHelpClick = { navController.navigate("help") }
                 )
             }

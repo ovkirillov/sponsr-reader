@@ -16,6 +16,10 @@ interface ReadingProgressDao {
     @Query("SELECT * FROM reading_progress")
     suspend fun getAll(): List<ReadingProgress>
 
+    /** Opened articles, most recently read first — for the Home "Recently read" list. */
+    @Query("SELECT * FROM reading_progress ORDER BY lastReadAt DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int): List<ReadingProgress>
+
     @Query("DELETE FROM reading_progress WHERE lastReadAt < :cutoffDate")
     suspend fun deleteOlderThan(cutoffDate: String)
 }

@@ -47,10 +47,36 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         userPrefs.navHints.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val language: StateFlow<String> =
         userPrefs.language.stateIn(viewModelScope, SharingStarted.Eagerly, "ru")
+    val displayProfile: StateFlow<String> =
+        userPrefs.displayProfile.stateIn(viewModelScope, SharingStarted.Eagerly, "LCD")
 
     fun setLanguage(lang: String) {
         viewModelScope.launch { userPrefs.setLanguage(lang) }
     }
+
+    /** Cycle LCD → OLED → Kaleido → LCD and persist. */
+    fun cycleDisplayProfile() {
+        val order = listOf("LCD", "OLED", "Kaleido")
+        val next = order[(order.indexOf(displayProfile.value).coerceAtLeast(0) + 1) % order.size]
+        viewModelScope.launch { userPrefs.setDisplayProfile(next) }
+    }
+
+    // ---- Articles list UI state, hoisted here so page/sort/filter/search survive
+    //      navigating away (Home ⇄ Articles) and list refreshes after a sync ----
+    private val _artPage = MutableStateFlow(0)
+    val articlesPage: StateFlow<Int> = _artPage.asStateFlow()
+    private val _artSortNewest = MutableStateFlow(true)
+    val articlesSortNewest: StateFlow<Boolean> = _artSortNewest.asStateFlow()
+    private val _artUnread = MutableStateFlow(false)
+    val articlesUnreadOnly: StateFlow<Boolean> = _artUnread.asStateFlow()
+    private val _artQuery = MutableStateFlow("")
+    val articlesQuery: StateFlow<String> = _artQuery.asStateFlow()
+
+    fun setArticlesPage(page: Int) { _artPage.value = page.coerceAtLeast(0) }
+    // filter/sort/search changes reset to the first page
+    fun setArticlesSortNewest(v: Boolean) { _artSortNewest.value = v; _artPage.value = 0 }
+    fun setArticlesUnreadOnly(v: Boolean) { _artUnread.value = v; _artPage.value = 0 }
+    fun setArticlesQuery(q: String) { _artQuery.value = q; _artPage.value = 0 }
 
     fun setAutoDownloads(enabled: Boolean) {
         viewModelScope.launch { userPrefs.setAutoDownloads(enabled) }
@@ -73,6 +99,10 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
     // articleId -> reading progress percent (0..100); absent = never opened.
     private val _readProgress = MutableStateFlow<Map<String, Int>>(emptyMap())
     val readProgress: StateFlow<Map<String, Int>> = _readProgress.asStateFlow()
+
+    // Articles actually opened, most-recently-read first (Home "Recently read").
+    private val _recentlyRead = MutableStateFlow<List<Article>>(emptyList())
+    val recentlyRead: StateFlow<List<Article>> = _recentlyRead.asStateFlow()
 
     private val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
@@ -195,10 +225,14 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
 
     fun loadAll() {
         viewModelScope.launch {
-            _articles.value = articleDao.getAllLocal()
+            val local = articleDao.getAllLocal()
+            _articles.value = local
             _authors.value = authorDao.getAll()
             _bookmarks.value = bookmarkDao.getAll()
             _readProgress.value = progressDao.getAll().associate { it.articleId to it.progressPercent }
+            // Recently read = opened articles, newest-read first (join progress → article)
+            val byId = local.associateBy { it.id }
+            _recentlyRead.value = progressDao.getRecent(10).mapNotNull { byId[it.articleId] }
         }
     }
 
@@ -263,6 +297,10 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         val percent = if (total > 0) ((page + 1) * 100 / total) else 0
         // keep the in-memory read map current so the list shows the mark on back-nav
         _readProgress.value = _readProgress.value + (articleId to percent)
+        // surface the article at the top of "Recently read" right away
+        _articles.value.find { it.id == articleId }?.let { art ->
+            _recentlyRead.value = (listOf(art) + _recentlyRead.value.filter { it.id != articleId }).take(10)
+        }
         viewModelScope.launch {
             progressDao.upsert(ReadingProgress(
                 articleId = articleId,

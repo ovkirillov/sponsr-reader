@@ -5,10 +5,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sponsr.reader.data.BookmarkType
+import com.sponsr.reader.ui.BackButton
 import com.sponsr.reader.ui.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -19,23 +21,28 @@ fun BookmarksScreen(
     onBackClick: () -> Unit
 ) {
     val s = LocalStrings.current
-    // Localized label -> the BookmarkType it shows. Selection tracked by type so a
+    // Order per design: Bookmarks, Notes, Highlights. Selection tracked by type so a
     // language switch never desyncs the filter.
     val filters = listOf(
-        s.filterHighlights to BookmarkType.HIGHLIGHT,
         s.filterBookmarks to BookmarkType.BOOKMARK,
-        s.filterNotes to BookmarkType.NOTE
+        s.filterNotes to BookmarkType.NOTE,
+        s.filterHighlights to BookmarkType.HIGHLIGHT
     )
-    var selectedType by remember { mutableStateOf(BookmarkType.HIGHLIGHT) }
+    var selectedType by rememberSaveable { mutableStateOf(BookmarkType.BOOKMARK) }
+    var query by rememberSaveable { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf<Long?>(null) }
 
-    val visibleBookmarks = bookmarks.filter { it.type == selectedType }
+    val visibleBookmarks = bookmarks.filter { it.type == selectedType }.filter {
+        query.isBlank() ||
+            it.textPreview.contains(query, ignoreCase = true) ||
+            it.articleTitle.contains(query, ignoreCase = true)
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(s.bookmarksTitle) },
-                navigationIcon = { TextButton(onClick = onBackClick) { Text("‹") } },
+                navigationIcon = { BackButton(onBackClick) },
                 actions = { Text("☷", style = MaterialTheme.typography.titleLarge) }
             )
         }
@@ -47,8 +54,8 @@ fun BookmarksScreen(
                 .padding(16.dp)
         ) {
             OutlinedTextField(
-                value = "",
-                onValueChange = {},
+                value = query,
+                onValueChange = { query = it },
                 placeholder = { Text(s.searchBookmarks) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true

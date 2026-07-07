@@ -20,6 +20,8 @@ class UserPrefs(context: Context) {
     val navHints: Flow<Boolean> = store.data.map { it[KEY_NAV_HINTS] ?: true }
     /** UI language: "ru" or "en". Default Russian. */
     val language: Flow<String> = store.data.map { it[KEY_LANGUAGE] ?: "ru" }
+    /** Display profile: "LCD", "OLED" or "Kaleido". Default LCD. */
+    val displayProfile: Flow<String> = store.data.map { it[KEY_DISPLAY_PROFILE] ?: "LCD" }
 
     suspend fun setAutoDownloads(enabled: Boolean) {
         store.edit { it[KEY_AUTO_DOWNLOADS] = enabled }
@@ -33,9 +35,14 @@ class UserPrefs(context: Context) {
         store.edit { it[KEY_LANGUAGE] = lang }
     }
 
+    suspend fun setDisplayProfile(profile: String) {
+        store.edit { it[KEY_DISPLAY_PROFILE] = profile }
+    }
+
     private companion object {
         val KEY_AUTO_DOWNLOADS = booleanPreferencesKey("auto_downloads")
         val KEY_NAV_HINTS = booleanPreferencesKey("nav_hints")
         val KEY_LANGUAGE = stringPreferencesKey("language")
+        val KEY_DISPLAY_PROFILE = stringPreferencesKey("display_profile")
     }
 }

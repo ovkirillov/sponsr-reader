@@ -129,7 +129,7 @@ fun ReaderScreen(
         topBar = {
             TopAppBar(
                 title = { Text(s.reader, style = MaterialTheme.typography.titleMedium) },
-                navigationIcon = { TextButton(onClick = onBackClick) { Text("‹") } },
+                navigationIcon = { com.sponsr.reader.ui.BackButton(onBackClick) },
                 actions = {
                     Text(
                         "${currentPage + 1}/$totalPages",

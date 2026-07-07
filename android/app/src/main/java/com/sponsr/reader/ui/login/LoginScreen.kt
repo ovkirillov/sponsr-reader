@@ -86,7 +86,7 @@ fun LoginScreen(
         topBar = {
             TopAppBar(
                 title = { Text(s.loginTitle) },
-                navigationIcon = { TextButton(onClick = { finish() }) { Text("‹") } },
+                navigationIcon = { com.sponsr.reader.ui.BackButton({ finish() }) },
                 actions = { TextButton(onClick = { finish() }) { Text(s.done) } }
             )
         }

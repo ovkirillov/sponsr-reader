@@ -28,6 +28,8 @@ fun SettingsScreen(
     onNavHintsChange: (Boolean) -> Unit,
     language: String,
     onLanguageChange: (String) -> Unit,
+    displayProfile: String,
+    onProfileClick: () -> Unit,
     onHelpClick: () -> Unit
 ) {
     val s = LocalStrings.current
@@ -44,7 +46,7 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 title = { Text(s.settings) },
-                navigationIcon = { TextButton(onClick = onBackClick) { Text("‹") } },
+                navigationIcon = { com.sponsr.reader.ui.BackButton(onBackClick) },
                 actions = { TextButton(onClick = onHelpClick) { Text(s.help) } }
             )
         }
@@ -93,7 +95,9 @@ fun SettingsScreen(
                 }
             }
 
-            SettingRow(s.displayProfile, s.displayProfileDesc) { Text("▣") }
+            SettingRow(s.displayProfile, s.displayProfileDesc) {
+                OutlinedButton(onClick = onProfileClick) { Text(displayProfile) }
+            }
 
             SettingRow(s.autoDownloads, s.autoDownloadsDesc) {
                 Switch(checked = autoDownloads, onCheckedChange = onAutoDownloadsChange)

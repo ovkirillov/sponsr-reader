@@ -7,9 +7,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sponsr.reader.ui.LocalStrings
+
+/** One "Recently read" entry. */
+data class RecentItem(val id: String, val title: String, val author: String, val date: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -18,9 +22,11 @@ fun HomeScreen(
     bookmarksCount: Int,
     newArticles: Int,
     newAuthors: Int,
-    recentlyRead: List<Pair<String, String>>,
+    recentlyRead: List<RecentItem>,
     syncStatus: String,
     isLoggedIn: Boolean,
+    displayProfile: String,
+    onProfileClick: () -> Unit,
     onArticleClick: (String) -> Unit,
     onArticlesClick: () -> Unit,
     onBookmarksClick: () -> Unit,
@@ -85,7 +91,7 @@ fun HomeScreen(
                     )
                 )
                 AssistChip(onClick = onSyncClick, label = { Text(s.syncNow) }, leadingIcon = { Text("↻", fontSize = 12.sp) })
-                AssistChip(onClick = {}, label = { Text(s.lcdProfile) })
+                AssistChip(onClick = onProfileClick, label = { Text(displayProfile) })
             }
 
             if (syncStatus.isNotEmpty()) {
@@ -125,19 +131,22 @@ fun HomeScreen(
 
             Card(elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
                 Column {
-                    recentlyRead.forEach { (title, meta) ->
+                    recentlyRead.forEach { item ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable { onArticleClick(item.id) }
                                 .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(title, style = MaterialTheme.typography.bodyLarge)
-                                Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    "${item.author} · ${item.date}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                            SuggestionChip(onClick = {}, label = { Text(s.localBadge) })
                         }
                     }
                     if (recentlyRead.isEmpty()) {
