@@ -46,6 +46,7 @@ fun ReaderScreen(
     initialPage: Int = 0,
     showHints: Boolean = true,
     onBackClick: () -> Unit,
+    onCloseUnread: () -> Unit,
     onProgressChange: (currentPage: Int, totalPages: Int) -> Unit,
     onAddBookmark: (page: Int) -> Unit
 ) {
@@ -131,6 +132,10 @@ fun ReaderScreen(
                 title = { Text(s.reader, style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = { com.sponsr.reader.ui.BackButton(onBackClick) },
                 actions = {
+                    // Close and mark this article unread (struck-through eye)
+                    IconButton(onClick = onCloseUnread) {
+                        StruckEye(MaterialTheme.colorScheme.onSurface)
+                    }
                     Text(
                         "${currentPage + 1}/$totalPages",
                         style = MaterialTheme.typography.bodyMedium,
@@ -263,6 +268,35 @@ fun ReaderScreen(
  * landscape column-width = 50vw-G ⇒ two columns per viewport, page stride 100vw.
  * Page N therefore starts exactly at scrollLeft = N * innerWidth.
  */
+/**
+ * "Close & mark unread" icon: an eye with a diagonal strike, drawn as vectors so it
+ * stays crisp on the e-ink panel (emoji would render inconsistently).
+ */
+@Composable
+private fun StruckEye(color: Color) {
+    androidx.compose.foundation.Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.08f)
+        // almond eye outline
+        drawOval(
+            color = color,
+            topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.28f),
+            size = androidx.compose.ui.geometry.Size(w, h * 0.44f),
+            style = stroke
+        )
+        // pupil
+        drawCircle(color = color, radius = w * 0.12f, center = center)
+        // diagonal strike
+        drawLine(
+            color = color,
+            start = androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.88f),
+            end = androidx.compose.ui.geometry.Offset(w * 0.88f, h * 0.12f),
+            strokeWidth = w * 0.09f
+        )
+    }
+}
+
 /** Rounded, inset tap-zone feedback tint (sharp rectangles look crude on e-ink). */
 @Composable
 private fun ZoneTint(color: Color) {

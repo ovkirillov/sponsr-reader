@@ -98,20 +98,24 @@ fun ArticlesScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // Measure the available height and fit a whole number of fixed-height rows.
+            // Measure the available height, fit a whole number of rows, then distribute them
+            // evenly to fill the card (each row weighted, capped so a short last page doesn't
+            // stretch into giant rows).
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 val fit = maxOf(1, (maxHeight.value / rowH.value).toInt())
                 LaunchedEffect(fit) { if (fit != pageSize) pageSize = fit }
                 Card(
+                    modifier = Modifier.fillMaxSize(),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
-                    Column {
+                    Column(modifier = Modifier.fillMaxSize()) {
                         pageItems.forEach { item ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(rowH)
+                                    .weight(1f)
+                                    .heightIn(max = rowH * 2)
                                     .combinedClickable(
                                         onClick = { onArticleClick(item.id) },
                                         onLongClick = { showRemoveDialog = item.id }

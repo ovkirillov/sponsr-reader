@@ -312,6 +312,13 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Mark an article unread: drop its reading progress and remove it from recent reads. */
+    fun markUnread(articleId: String) {
+        _readProgress.value = _readProgress.value - articleId
+        _recentlyRead.value = _recentlyRead.value.filter { it.id != articleId }
+        viewModelScope.launch { progressDao.deleteForArticle(articleId) }
+    }
+
     fun addBookmark(articleId: String, page: Int, textPreview: String) {
         viewModelScope.launch {
             bookmarkDao.insert(Bookmark(

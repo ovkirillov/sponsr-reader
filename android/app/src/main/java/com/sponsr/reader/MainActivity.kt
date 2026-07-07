@@ -224,6 +224,7 @@ class MainActivity : ComponentActivity() {
                         initialPage = progress?.currentPage ?: 0,
                         showHints = navHints,
                         onBackClick = { navController.popBackStack() },
+                        onCloseUnread = { vm.markUnread(art.id); navController.popBackStack() },
                         onProgressChange = { page, total -> vm.saveProgress(art.id, page, total) },
                         onAddBookmark = { page ->
                             vm.addBookmark(art.id, page, "${art.title} — page ${page + 1}")

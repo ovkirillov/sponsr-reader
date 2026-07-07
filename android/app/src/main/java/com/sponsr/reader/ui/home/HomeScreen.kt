@@ -133,15 +133,20 @@ fun HomeScreen(
 
             val rowH = com.sponsr.reader.ui.listRowHeight()
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // Show as many whole rows as fit the remaining height on this device.
+                // Fit a whole number of rows, then distribute them evenly to fill the card
+                // (capped so a couple of recents don't stretch into giant rows).
                 val fit = maxOf(1, (maxHeight.value / rowH.value).toInt())
-                Card(elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
-                    Column {
+                Card(
+                    modifier = Modifier.fillMaxSize(),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
                         recentlyRead.take(fit).forEach { item ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(rowH)
+                                    .weight(1f)
+                                    .heightIn(max = rowH * 2)
                                     .clickable { onArticleClick(item.id) }
                                     .padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
