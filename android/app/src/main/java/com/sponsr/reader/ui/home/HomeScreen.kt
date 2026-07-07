@@ -1,7 +1,9 @@
 package com.sponsr.reader.ui.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -79,7 +81,10 @@ fun HomeScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 AssistChip(
                     onClick = onSettingsClick,
                     label = { Text(if (isLoggedIn) s.authorized else s.notAuthorized) },
@@ -91,7 +96,7 @@ fun HomeScreen(
                     )
                 )
                 AssistChip(onClick = onSyncClick, label = { Text(s.syncNow) }, leadingIcon = { Text("↻", fontSize = 12.sp) })
-                AssistChip(onClick = onProfileClick, label = { Text(displayProfile) })
+                AssistChip(onClick = onProfileClick, label = { Text(displayProfile, maxLines = 1, softWrap = false) })
             }
 
             if (syncStatus.isNotEmpty()) {
