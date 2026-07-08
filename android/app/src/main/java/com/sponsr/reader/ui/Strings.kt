@@ -111,7 +111,7 @@ val enStrings = Strings(
     zonesNote = "On the reading page the screen is split into invisible horizontal bands:",
     markUnread = "new",
     quote = "Quote", quoteSaved = "Quote saved",
-    selectMode = "Selection — tap ✕ to exit", selectFirst = "Select text first",
+    selectMode = "Selecting", selectFirst = "Select text first",
     share = "Share", select = "Select", merge = "Merge", diffAuthors = "Quotes must be from the same author"
 )
 
@@ -164,7 +164,7 @@ val ruStrings = Strings(
     zonesNote = "На странице чтения экран разбит на невидимые горизонтальные полосы:",
     markUnread = "новое",
     quote = "Цитата", quoteSaved = "Цитата сохранена",
-    selectMode = "Выделение — ✕ чтобы выйти", selectFirst = "Сначала выделите текст",
+    selectMode = "Выделение", selectFirst = "Сначала выделите текст",
     share = "Поделиться", select = "Выбрать", merge = "Слить", diffAuthors = "Цитаты должны быть одного автора"
 )
 

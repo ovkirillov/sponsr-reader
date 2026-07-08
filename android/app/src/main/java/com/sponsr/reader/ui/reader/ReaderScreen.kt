@@ -172,6 +172,23 @@ fun ReaderScreen(
                 title = { Text(s.reader, style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = { com.sponsr.reader.ui.BackButton(onBackClick) },
                 actions = {
+                    // Selection indicator lives in the bar (between title and the mark-unread
+                    // icon) so it never covers the text being selected.
+                    if (selectionMode) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    s.selectMode,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(start = 10.dp)
+                                )
+                                IconButton(onClick = { exitSelection(); showMenu = false }) { Text("✕") }
+                            }
+                        }
+                    }
                     // Close and mark this article unread (struck-through eye)
                     IconButton(onClick = onCloseUnread) {
                         StruckEye(MaterialTheme.colorScheme.onSurface)
@@ -285,7 +302,8 @@ fun ReaderScreen(
                 }
             } else {
                 // Selection mode: WebView owns the middle for drag-handles; only the bottom
-                // band stays tappable to open the menu (→ "Цитата"). A top banner exits.
+                // band stays tappable to open the menu (→ "Цитата"). The selection indicator
+                // is in the top bar so it never covers the text being selected.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -293,19 +311,6 @@ fun ReaderScreen(
                         .align(Alignment.BottomCenter)
                         .pointerInput(Unit) { detectTapGestures { showMenu = !showMenu } }
                 )
-                Surface(
-                    modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                    color = MaterialTheme.colorScheme.secondaryContainer
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(s.selectMode, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { exitSelection(); showMenu = false }) { Text("✕") }
-                    }
-                }
             }
 
             AnimatedVisibility(
