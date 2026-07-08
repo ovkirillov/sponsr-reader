@@ -134,22 +134,21 @@ class MainActivity : ComponentActivity() {
                     val article = articles.find { it.id == bm.articleId }
                     BookmarkItem(
                         id = bm.id,
-                        textPreview = bm.text.take(60),
-                        author = "",
-                        // Real article title; fall back to raw id (ORPHAN) when the article is gone
+                        text = bm.text,
+                        articleId = bm.articleId,
                         articleTitle = article?.title ?: bm.articleId,
+                        authorId = article?.authorId ?: "",
+                        sourceUrl = article?.sourceUrl ?: "",
+                        anchorFraction = bm.anchorFraction,
                         pageNumber = bm.pageNumber + 1,
-                        type = bm.type,
-                        typeLabel = bm.type.name.take(4),
-                        statusLabel = if (bm.note != null) s.hasNote else s.keptLocally
+                        type = bm.type
                     )
                 }
                 BookmarksScreen(
                     bookmarks = items,
-                    onBookmarkLongClick = { id ->
-                        val bm = bookmarks.find { it.id == id }
-                        if (bm != null) vm.removeBookmark(bm)
-                    },
+                    onDeleteBookmark = { id -> vm.deleteBookmarkById(id) },
+                    onQuoteClick = { articleId, frac -> navController.navigate("reader/$articleId?anchor=$frac") },
+                    onMergeQuotes = { ids -> vm.mergeQuotes(ids) },
                     onBackClick = { navController.popBackStack() }
                 )
             }
@@ -191,10 +190,14 @@ class MainActivity : ComponentActivity() {
             }
 
             composable(
-                route = "reader/{articleId}",
-                arguments = listOf(navArgument("articleId") { type = NavType.StringType })
+                route = "reader/{articleId}?anchor={anchor}",
+                arguments = listOf(
+                    navArgument("articleId") { type = NavType.StringType },
+                    navArgument("anchor") { type = NavType.StringType; defaultValue = "" }
+                )
             ) { backStackEntry ->
                 val articleId = backStackEntry.arguments?.getString("articleId") ?: ""
+                val anchorArg = backStackEntry.arguments?.getString("anchor")?.toFloatOrNull()
                 var article by remember { mutableStateOf<com.sponsr.reader.data.Article?>(null) }
                 var author by remember { mutableStateOf<com.sponsr.reader.data.Author?>(null) }
                 var progress by remember { mutableStateOf<com.sponsr.reader.data.ReadingProgress?>(null) }
@@ -223,17 +226,17 @@ class MainActivity : ComponentActivity() {
                         articleHtml = art.contentHtml,
                         publishedDate = art.publishedAt ?: art.capturedAt,
                         packageDir = art.packageDir,
-                        initialPage = progress?.currentPage ?: 0,
+                        initialFraction = anchorArg ?: (progress?.anchorFraction ?: 0f),
                         showHints = navHints,
                         initialFontPct = readerFontPct,
                         initialDark = readerDark,
                         onBackClick = { navController.popBackStack() },
                         onCloseUnread = { vm.markUnread(art.id); navController.popBackStack() },
-                        onProgressChange = { page, total -> vm.saveProgress(art.id, page, total) },
+                        onProgressChange = { frac, page, total -> vm.saveProgress(art.id, frac, page, total) },
                         onAddBookmark = { page ->
                             vm.addBookmark(art.id, page, "${art.title} — page ${page + 1}")
                         },
-                        onAddQuote = { page, text -> vm.addQuote(art.id, page, text) },
+                        onAddQuote = { frac, text -> vm.addQuote(art.id, frac, text) },
                         onFontChange = { vm.setReaderFontPct(it) },
                         onThemeChange = { vm.setReaderDark(it) }
                     )

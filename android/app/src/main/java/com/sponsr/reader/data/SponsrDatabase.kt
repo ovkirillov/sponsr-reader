@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 
 @Database(
     entities = [Author::class, Article::class, Bookmark::class, ReadingProgress::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class SponsrDatabase : RoomDatabase() {
@@ -32,6 +32,14 @@ abstract class SponsrDatabase : RoomDatabase() {
             }
         }
 
+        // v2 -> v3 added text-anchored positions (font-size independent)
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reading_progress ADD COLUMN anchorFraction REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE bookmarks ADD COLUMN anchorFraction REAL NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): SponsrDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -39,7 +47,7 @@ abstract class SponsrDatabase : RoomDatabase() {
                     SponsrDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

@@ -302,7 +302,7 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun saveProgress(articleId: String, page: Int, total: Int) {
+    fun saveProgress(articleId: String, fraction: Float, page: Int, total: Int) {
         val percent = if (total > 0) ((page + 1) * 100 / total) else 0
         // keep the in-memory read map current so the list shows the mark on back-nav
         _readProgress.value = _readProgress.value + (articleId to percent)
@@ -316,6 +316,7 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
                 currentPage = page,
                 totalPages = total,
                 progressPercent = percent,
+                anchorFraction = fraction,
                 lastReadAt = nowIso()
             ))
         }
@@ -341,17 +342,50 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Save a selected passage as a highlight/quote (shows under Bookmarks → "Цитаты"). */
-    fun addQuote(articleId: String, page: Int, text: String) {
+    fun addQuote(articleId: String, fraction: Float, text: String) {
         val clean = text.trim().replace(Regex("\\s+"), " ").take(500)
         if (clean.isBlank()) return
         viewModelScope.launch {
             bookmarkDao.insert(Bookmark(
                 articleId = articleId,
-                pageNumber = page,
+                pageNumber = 0,
                 text = clean,
                 createdAt = nowIso(),
-                type = com.sponsr.reader.data.BookmarkType.HIGHLIGHT
+                type = com.sponsr.reader.data.BookmarkType.HIGHLIGHT,
+                anchorFraction = fraction
             ))
+            loadBookmarks()
+        }
+    }
+
+    /**
+     * Merge selected quotes into one (in the given order). The result keeps the FIRST
+     * quote's article + position; the originals are removed. Caller guarantees same author.
+     */
+    fun mergeQuotes(ids: List<Long>) {
+        if (ids.size < 2) return
+        viewModelScope.launch {
+            val all = bookmarkDao.getAll()
+            val chosen = ids.mapNotNull { id -> all.find { it.id == id } }
+            if (chosen.size < 2) return@launch
+            val first = chosen.first()
+            val mergedText = chosen.joinToString("\n\n") { it.text }.take(2000)
+            bookmarkDao.insert(Bookmark(
+                articleId = first.articleId,
+                pageNumber = 0,
+                text = mergedText,
+                createdAt = nowIso(),
+                type = com.sponsr.reader.data.BookmarkType.HIGHLIGHT,
+                anchorFraction = first.anchorFraction
+            ))
+            chosen.forEach { bookmarkDao.delete(it) }
+            loadBookmarks()
+        }
+    }
+
+    fun deleteBookmarkById(id: Long) {
+        viewModelScope.launch {
+            bookmarkDao.getAll().find { it.id == id }?.let { bookmarkDao.delete(it) }
             loadBookmarks()
         }
     }

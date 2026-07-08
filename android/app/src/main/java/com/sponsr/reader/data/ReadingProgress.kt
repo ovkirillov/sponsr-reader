@@ -20,5 +20,7 @@ data class ReadingProgress(
     val currentPage: Int = 0,
     val totalPages: Int = 0,
     val progressPercent: Int = 0,
+    /** Position as a 0..1 fraction of the content, so it survives font-size changes. */
+    val anchorFraction: Float = 0f,
     val lastReadAt: String
 )

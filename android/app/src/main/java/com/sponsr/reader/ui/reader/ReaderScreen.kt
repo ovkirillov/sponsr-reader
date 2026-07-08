@@ -45,23 +45,24 @@ fun ReaderScreen(
     articleHtml: String,
     publishedDate: String? = null,
     packageDir: String? = null,
-    initialPage: Int = 0,
+    initialFraction: Float = 0f,
     showHints: Boolean = true,
     initialFontPct: Int = 100,
     initialDark: Boolean = false,
     onBackClick: () -> Unit,
     onCloseUnread: () -> Unit,
-    onProgressChange: (currentPage: Int, totalPages: Int) -> Unit,
+    onProgressChange: (fraction: Float, currentPage: Int, totalPages: Int) -> Unit,
     onAddBookmark: (page: Int) -> Unit,
-    onAddQuote: (page: Int, text: String) -> Unit = { _, _ -> },
+    onAddQuote: (fraction: Float, text: String) -> Unit = { _, _ -> },
     onFontChange: (Int) -> Unit = {},
     onThemeChange: (Boolean) -> Unit = {}
 ) {
     val s = com.sponsr.reader.ui.LocalStrings.current
     var showMenu by remember { mutableStateOf(false) }
     var hintText by remember { mutableStateOf("") }
-    var currentPage by remember { mutableStateOf(initialPage) }
+    var currentPage by remember { mutableStateOf(0) }
     var totalPages by remember { mutableStateOf(1) }
+    fun fractionNow() = if (totalPages > 0) currentPage.toFloat() / totalPages else 0f
     // Guards the saved page: don't persist (or let reflow re-restore) until the user turns a page.
     var userTurned by remember { mutableStateOf(false) }
     var fontPct by remember { mutableStateOf(initialFontPct) }
@@ -98,20 +99,20 @@ fun ReaderScreen(
         webView?.evaluateJavascript("goTo($page)", null)
     }
 
-    // Re-read page count after a reflow (font/theme change), keep the current page.
-    fun reflowKeepingPage() {
-        webView?.evaluateJavascript("pages()") { value ->
-            val total = value?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-            totalPages = total
-            if (currentPage > total - 1) currentPage = total - 1
-            webView?.evaluateJavascript("goTo($currentPage)", null)
-        }
+    // "page,total" from a JS call → update the counter state
+    fun applyPageTotal(value: String?) {
+        val parts = value?.trim('"')?.split(",")
+        val total = parts?.getOrNull(1)?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+        val page = parts?.getOrNull(0)?.toIntOrNull()?.coerceIn(0, total - 1) ?: 0
+        totalPages = total
+        currentPage = page
     }
 
     fun applyFont(p: Int) {
         val np = p.coerceIn(70, 200)
         fontPct = np
-        webView?.evaluateJavascript("setFontPct($np)") { reflowKeepingPage() }
+        // setFontKeep re-flows to the SAME text position (fraction), not the same page number
+        webView?.evaluateJavascript("setFontKeep($np)") { applyPageTotal(it) }
         onFontChange(np)
     }
 
@@ -127,29 +128,16 @@ fun ReaderScreen(
         webView?.evaluateJavascript("clearSel()", null)
     }
 
-    /** Restore the saved page WITHOUT saving — never clobber stored progress on open. */
+    /** Restore the saved text position (fraction) WITHOUT saving — never clobber progress on open. */
     fun applyRestore() {
-        webView?.evaluateJavascript("pages()") { value ->
-            val total = value?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-            totalPages = total
-            val page = initialPage.coerceIn(0, total - 1)
-            currentPage = page
-            webView?.evaluateJavascript("goTo($page)", null)
-        }
+        webView?.evaluateJavascript("restoreFrac($initialFraction)") { applyPageTotal(it) }
     }
 
-    /** Re-read page count (images may load late and reflow columns), then run [then]. */
-    fun refreshPages(then: (Int) -> Unit = {}) {
+    fun turnPage(delta: Int, hint: String) {
         webView?.evaluateJavascript("pages()") { value ->
             val total = value?.toIntOrNull()?.coerceAtLeast(1) ?: 1
             totalPages = total
             if (currentPage > total - 1) currentPage = total - 1
-            then(total)
-        }
-    }
-
-    fun turnPage(delta: Int, hint: String) {
-        refreshPages { total ->
             val target = currentPage + delta
             when {
                 target < 0 -> showHint(s.hintFirstPage)
@@ -159,7 +147,7 @@ fun ReaderScreen(
                     currentPage = target
                     goToPage(target)
                     showHint(hint)
-                    onProgressChange(target, total)
+                    onProgressChange(target.toFloat() / total, target, total)
                 }
             }
         }
@@ -171,9 +159,10 @@ fun ReaderScreen(
     val realign = remember { arrayOf({}) }
     SideEffect {
         realign[0] = {
-            // After a turn, keep the reader on the current page across a rotation reflow.
-            // Before any turn, re-apply the saved page (late image reflow changes page count).
-            if (userTurned) refreshPages { goToPage(currentPage) } else applyRestore()
+            // After a turn, keep the same text position across a rotation reflow (columns
+            // change count). Before any turn, re-apply the saved position (late image reflow).
+            if (userTurned) webView?.evaluateJavascript("restoreFrac(${fractionNow()})") { applyPageTotal(it) }
+            else applyRestore()
         }
     }
 
@@ -346,7 +335,7 @@ fun ReaderScreen(
                             webView?.evaluateJavascript("selText()") { raw ->
                                 val text = raw?.trim('"')?.replace("\\n", " ")?.replace("\\\"", "\"")?.trim()
                                 if (!text.isNullOrBlank()) {
-                                    onAddQuote(currentPage, text)
+                                    onAddQuote(fractionNow(), text)
                                     showToast(s.quoteSaved)
                                 } else showToast(s.selectFirst)
                                 exitSelection()
@@ -481,7 +470,21 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
     while (e) { if (e.tagName === 'A' && e.getAttribute('href')) return e.href; e = e.parentElement; }
     return '';
   }
-  function setFontPct(p) { document.body.style.fontSize = (17 * p / 100) + 'px'; }
+  // snap to the page holding content fraction f (0..1); returns "page,total"
+  function restoreFrac(f) {
+    var total = pages();
+    var t = Math.round(f * el().scrollWidth / stride());
+    t = Math.max(0, Math.min(total - 1, t));
+    el().scrollLeft = t * stride();
+    return t + ',' + total;
+  }
+  // change font but keep the same text position, not the same page number; returns "page,total"
+  function setFontKeep(p) {
+    var sw = el().scrollWidth;
+    var f = sw > 0 ? el().scrollLeft / sw : 0;
+    document.body.style.fontSize = (17 * p / 100) + 'px';
+    return restoreFrac(f);
+  }
   function setDark(d) {
     document.body.style.background = d ? '#111111' : '#FFFDF7';
     document.body.style.color = d ? '#E6E4DE' : '#242119';

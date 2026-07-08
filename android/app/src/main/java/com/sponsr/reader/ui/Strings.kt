@@ -57,7 +57,9 @@ data class Strings(
     val tapZonesTitle: String, val aboutText: String, val zonesNote: String,
     val markUnread: String,
     // reader quote/selection
-    val quote: String, val quoteSaved: String, val selectMode: String, val selectFirst: String
+    val quote: String, val quoteSaved: String, val selectMode: String, val selectFirst: String,
+    // bookmark/quote management
+    val share: String, val select: String, val merge: String, val diffAuthors: String
 )
 
 val enStrings = Strings(
@@ -109,7 +111,8 @@ val enStrings = Strings(
     zonesNote = "On the reading page the screen is split into invisible horizontal bands:",
     markUnread = "new",
     quote = "Quote", quoteSaved = "Quote saved",
-    selectMode = "Selection — tap ✕ to exit", selectFirst = "Select text first"
+    selectMode = "Selection — tap ✕ to exit", selectFirst = "Select text first",
+    share = "Share", select = "Select", merge = "Merge", diffAuthors = "Quotes must be from the same author"
 )
 
 val ruStrings = Strings(
@@ -161,7 +164,8 @@ val ruStrings = Strings(
     zonesNote = "На странице чтения экран разбит на невидимые горизонтальные полосы:",
     markUnread = "новое",
     quote = "Цитата", quoteSaved = "Цитата сохранена",
-    selectMode = "Выделение — ✕ чтобы выйти", selectFirst = "Сначала выделите текст"
+    selectMode = "Выделение — ✕ чтобы выйти", selectFirst = "Сначала выделите текст",
+    share = "Поделиться", select = "Выбрать", merge = "Слить", diffAuthors = "Цитаты должны быть одного автора"
 )
 
 /** Current UI string table. Default English; MainActivity overrides from the language pref. */

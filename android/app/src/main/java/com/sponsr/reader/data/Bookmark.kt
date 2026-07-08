@@ -22,7 +22,9 @@ data class Bookmark(
     val text: String,
     val note: String? = null,
     val createdAt: String,
-    val type: BookmarkType = BookmarkType.BOOKMARK
+    val type: BookmarkType = BookmarkType.BOOKMARK,
+    /** For quotes: position in the article as a 0..1 fraction (tap opens there). */
+    val anchorFraction: Float = 0f
 )
 
 enum class BookmarkType { BOOKMARK, HIGHLIGHT, NOTE }
