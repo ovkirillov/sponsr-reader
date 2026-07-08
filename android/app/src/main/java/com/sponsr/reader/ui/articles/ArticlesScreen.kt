@@ -62,8 +62,7 @@ fun ArticlesScreen(
         topBar = {
             TopAppBar(
                 title = { Text(s.articles) },
-                navigationIcon = { BackButton(onBackClick) },
-                actions = { Text("⇅", style = MaterialTheme.typography.titleLarge) }
+                navigationIcon = { BackButton(onBackClick) }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }

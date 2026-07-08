@@ -55,7 +55,9 @@ data class Strings(
     val toStart: String, val toEnd: String, val pickDate: String, val pickDateTitle: String, val jump: String,
     val help: String, val helpTitle: String, val versionLabel: String, val built: String,
     val tapZonesTitle: String, val aboutText: String, val zonesNote: String,
-    val markUnread: String
+    val markUnread: String,
+    // reader quote/selection
+    val quote: String, val quoteSaved: String, val selectMode: String, val selectFirst: String
 )
 
 val enStrings = Strings(
@@ -105,7 +107,9 @@ val enStrings = Strings(
     tapZonesTitle = "Reading page — tap zones",
     aboutText = "Offline-first reader for your sponsr.ru subscriptions.",
     zonesNote = "On the reading page the screen is split into invisible horizontal bands:",
-    markUnread = "new"
+    markUnread = "new",
+    quote = "Quote", quoteSaved = "Quote saved",
+    selectMode = "Selection — tap ✕ to exit", selectFirst = "Select text first"
 )
 
 val ruStrings = Strings(
@@ -155,7 +159,9 @@ val ruStrings = Strings(
     tapZonesTitle = "Страница чтения — зоны нажатий",
     aboutText = "Офлайн-читалка ваших подписок sponsr.ru.",
     zonesNote = "На странице чтения экран разбит на невидимые горизонтальные полосы:",
-    markUnread = "новое"
+    markUnread = "новое",
+    quote = "Цитата", quoteSaved = "Цитата сохранена",
+    selectMode = "Выделение — ✕ чтобы выйти", selectFirst = "Сначала выделите текст"
 )
 
 /** Current UI string table. Default English; MainActivity overrides from the language pref. */

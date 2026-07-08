@@ -49,6 +49,13 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         userPrefs.language.stateIn(viewModelScope, SharingStarted.Eagerly, "ru")
     val displayProfile: StateFlow<String> =
         userPrefs.displayProfile.stateIn(viewModelScope, SharingStarted.Eagerly, "LCD")
+    val readerFontPct: StateFlow<Int> =
+        userPrefs.readerFontPct.stateIn(viewModelScope, SharingStarted.Eagerly, 100)
+    val readerDark: StateFlow<Boolean> =
+        userPrefs.readerDark.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setReaderFontPct(p: Int) { viewModelScope.launch { userPrefs.setReaderFontPct(p.coerceIn(70, 200)) } }
+    fun setReaderDark(d: Boolean) { viewModelScope.launch { userPrefs.setReaderDark(d) } }
 
     fun setLanguage(lang: String) {
         viewModelScope.launch { userPrefs.setLanguage(lang) }
@@ -65,17 +72,19 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
     //      navigating away (Home ⇄ Articles) and list refreshes after a sync ----
     private val _artPage = MutableStateFlow(0)
     val articlesPage: StateFlow<Int> = _artPage.asStateFlow()
-    private val _artSortNewest = MutableStateFlow(true)
-    val articlesSortNewest: StateFlow<Boolean> = _artSortNewest.asStateFlow()
-    private val _artUnread = MutableStateFlow(false)
-    val articlesUnreadOnly: StateFlow<Boolean> = _artUnread.asStateFlow()
+    // sort + unread filter are persisted to DataStore: Onyx readers kill the app when it
+    // leaves the foreground, and plain StateFlows wouldn't survive that.
+    val articlesSortNewest: StateFlow<Boolean> =
+        userPrefs.articlesSortNewest.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val articlesUnreadOnly: StateFlow<Boolean> =
+        userPrefs.articlesUnreadOnly.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val _artQuery = MutableStateFlow("")
     val articlesQuery: StateFlow<String> = _artQuery.asStateFlow()
 
     fun setArticlesPage(page: Int) { _artPage.value = page.coerceAtLeast(0) }
     // filter/sort/search changes reset to the first page
-    fun setArticlesSortNewest(v: Boolean) { _artSortNewest.value = v; _artPage.value = 0 }
-    fun setArticlesUnreadOnly(v: Boolean) { _artUnread.value = v; _artPage.value = 0 }
+    fun setArticlesSortNewest(v: Boolean) { _artPage.value = 0; viewModelScope.launch { userPrefs.setArticlesSortNewest(v) } }
+    fun setArticlesUnreadOnly(v: Boolean) { _artPage.value = 0; viewModelScope.launch { userPrefs.setArticlesUnreadOnly(v) } }
     fun setArticlesQuery(q: String) { _artQuery.value = q; _artPage.value = 0 }
 
     fun setAutoDownloads(enabled: Boolean) {
@@ -326,6 +335,22 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
                 pageNumber = page,
                 text = textPreview,
                 createdAt = nowIso()
+            ))
+            loadBookmarks()
+        }
+    }
+
+    /** Save a selected passage as a highlight/quote (shows under Bookmarks → "Цитаты"). */
+    fun addQuote(articleId: String, page: Int, text: String) {
+        val clean = text.trim().replace(Regex("\\s+"), " ").take(500)
+        if (clean.isBlank()) return
+        viewModelScope.launch {
+            bookmarkDao.insert(Bookmark(
+                articleId = articleId,
+                pageNumber = page,
+                text = clean,
+                createdAt = nowIso(),
+                type = com.sponsr.reader.data.BookmarkType.HIGHLIGHT
             ))
             loadBookmarks()
         }

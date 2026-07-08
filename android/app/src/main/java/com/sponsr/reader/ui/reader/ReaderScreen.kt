@@ -47,10 +47,15 @@ fun ReaderScreen(
     packageDir: String? = null,
     initialPage: Int = 0,
     showHints: Boolean = true,
+    initialFontPct: Int = 100,
+    initialDark: Boolean = false,
     onBackClick: () -> Unit,
     onCloseUnread: () -> Unit,
     onProgressChange: (currentPage: Int, totalPages: Int) -> Unit,
-    onAddBookmark: (page: Int) -> Unit
+    onAddBookmark: (page: Int) -> Unit,
+    onAddQuote: (page: Int, text: String) -> Unit = { _, _ -> },
+    onFontChange: (Int) -> Unit = {},
+    onThemeChange: (Boolean) -> Unit = {}
 ) {
     val s = com.sponsr.reader.ui.LocalStrings.current
     var showMenu by remember { mutableStateOf(false) }
@@ -59,6 +64,9 @@ fun ReaderScreen(
     var totalPages by remember { mutableStateOf(1) }
     // Guards the saved page: don't persist (or let reflow re-restore) until the user turns a page.
     var userTurned by remember { mutableStateOf(false) }
+    var fontPct by remember { mutableStateOf(initialFontPct) }
+    var dark by remember { mutableStateOf(initialDark) }
+    var selectionMode by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var webView by remember { mutableStateOf<WebView?>(null) }
     val baseUrl = packageDir?.let { "file://$it/" } ?: "https://sponsr.ru"
@@ -88,6 +96,35 @@ fun ReaderScreen(
 
     fun goToPage(page: Int) {
         webView?.evaluateJavascript("goTo($page)", null)
+    }
+
+    // Re-read page count after a reflow (font/theme change), keep the current page.
+    fun reflowKeepingPage() {
+        webView?.evaluateJavascript("pages()") { value ->
+            val total = value?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            totalPages = total
+            if (currentPage > total - 1) currentPage = total - 1
+            webView?.evaluateJavascript("goTo($currentPage)", null)
+        }
+    }
+
+    fun applyFont(p: Int) {
+        val np = p.coerceIn(70, 200)
+        fontPct = np
+        webView?.evaluateJavascript("setFontPct($np)") { reflowKeepingPage() }
+        onFontChange(np)
+    }
+
+    fun applyDark(d: Boolean) {
+        dark = d
+        webView?.setBackgroundColor(AndroidColor.parseColor(if (d) "#111111" else "#FFFDF7"))
+        webView?.evaluateJavascript("setDark($d)", null)
+        onThemeChange(d)
+    }
+
+    fun exitSelection() {
+        selectionMode = false
+        webView?.evaluateJavascript("clearSel()", null)
     }
 
     /** Restore the saved page WITHOUT saving — never clobber stored progress on open. */
@@ -174,7 +211,7 @@ fun ReaderScreen(
                         )
                         // Opaque page-colored background: a transparent WebView leaves a faint
                         // translucent compositing seam down the left edge on some GPUs/e-ink panels.
-                        setBackgroundColor(AndroidColor.parseColor("#FFFDF7"))
+                        setBackgroundColor(AndroidColor.parseColor(if (initialDark) "#111111" else "#FFFDF7"))
                         // JS is required for column pagination; content is sanitized by the parser
                         settings.javaScriptEnabled = true
                         settings.builtInZoomControls = false
@@ -199,58 +236,87 @@ fun ReaderScreen(
                                 }
                             }
                         }
-                        loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, publishedDate, articleHtml), "text/html", "UTF-8", null)
+                        loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, publishedDate, articleHtml, initialFontPct, initialDark), "text/html", "UTF-8", null)
                     }
                 },
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Tap zone overlay — consumes all touches, WebView itself never scrolls
-            val topSource = remember { MutableInteractionSource() }
-            // Single gesture layer: a tap on a content link opens it externally; otherwise the
-            // vertical zone decides prev / next / menu. (Three clickable overlays used to swallow
-            // every touch, so in-content links like "Watch video online" were never tappable.)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(showHints) {
-                        val botPx = 86.dp.toPx()
-                        detectTapGestures(
-                            onPress = { off ->
-                                if (showHints) {
-                                    pressZone = when {
-                                        off.y < size.height * 0.28f -> 1
-                                        off.y > size.height - botPx -> 3
-                                        else -> 2
+            if (!selectionMode) {
+                // Single gesture layer: tap on a content link opens it externally; long-press
+                // enters selection mode (native text handles for quoting); otherwise the
+                // vertical zone decides prev / next / menu.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(showHints) {
+                            val botPx = 86.dp.toPx()
+                            detectTapGestures(
+                                onPress = { off ->
+                                    if (showHints) {
+                                        pressZone = when {
+                                            off.y < size.height * 0.28f -> 1
+                                            off.y > size.height - botPx -> 3
+                                            else -> 2
+                                        }
+                                        tryAwaitRelease()
+                                        pressZone = 0
                                     }
-                                    tryAwaitRelease()
-                                    pressZone = 0
-                                }
-                            },
-                            onTap = { off ->
-                                val cx = off.x / density
-                                val cy = off.y / density
-                                val yTop = off.y < size.height * 0.28f
-                                val yBot = off.y > size.height - botPx
-                                webView?.evaluateJavascript("hrefAt($cx,$cy)") { raw ->
-                                    val href = raw?.trim('"')?.takeIf { it.isNotBlank() && it != "null" }
-                                    if (href != null) openExternal(href)
-                                    else when {
-                                        yTop -> turnPage(-1, s.hintPrevPage)
-                                        yBot -> showMenu = !showMenu
-                                        else -> turnPage(1, s.hintNextPage)
+                                },
+                                onLongPress = { off ->
+                                    // Enter quote-selection: select the word under the finger,
+                                    // then hand touches to the WebView so handles are draggable.
+                                    selectionMode = true
+                                    webView?.evaluateJavascript("selectWordAt(${off.x / density},${off.y / density})", null)
+                                },
+                                onTap = { off ->
+                                    val cx = off.x / density
+                                    val cy = off.y / density
+                                    val yTop = off.y < size.height * 0.28f
+                                    val yBot = off.y > size.height - botPx
+                                    webView?.evaluateJavascript("hrefAt($cx,$cy)") { raw ->
+                                        val href = raw?.trim('"')?.takeIf { it.isNotBlank() && it != "null" }
+                                        if (href != null) openExternal(href)
+                                        else when {
+                                            yTop -> turnPage(-1, s.hintPrevPage)
+                                            yBot -> showMenu = !showMenu
+                                            else -> turnPage(1, s.hintNextPage)
+                                        }
                                     }
                                 }
-                            }
-                        )
+                            )
+                        }
+                ) {
+                    if (showHints && pressZone == 1)
+                        Box(Modifier.fillMaxWidth().fillMaxHeight(0.28f).align(Alignment.TopCenter)) { ZoneTint(Color(0x407257D8)) }
+                    if (showHints && pressZone == 2)
+                        Box(Modifier.fillMaxWidth().fillMaxHeight(0.42f).align(Alignment.Center)) { ZoneTint(Color(0x407257D8)) }
+                    if (showHints && pressZone == 3)
+                        Box(Modifier.fillMaxWidth().height(86.dp).align(Alignment.BottomCenter)) { ZoneTint(Color(0x40277A54)) }
+                }
+            } else {
+                // Selection mode: WebView owns the middle for drag-handles; only the bottom
+                // band stays tappable to open the menu (→ "Цитата"). A top banner exits.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(86.dp)
+                        .align(Alignment.BottomCenter)
+                        .pointerInput(Unit) { detectTapGestures { showMenu = !showMenu } }
+                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(s.selectMode, style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { exitSelection(); showMenu = false }) { Text("✕") }
                     }
-            ) {
-                if (showHints && pressZone == 1)
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(0.28f).align(Alignment.TopCenter)) { ZoneTint(Color(0x407257D8)) }
-                if (showHints && pressZone == 2)
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(0.42f).align(Alignment.Center)) { ZoneTint(Color(0x407257D8)) }
-                if (showHints && pressZone == 3)
-                    Box(Modifier.fillMaxWidth().height(86.dp).align(Alignment.BottomCenter)) { ZoneTint(Color(0x40277A54)) }
+                }
             }
 
             AnimatedVisibility(
@@ -275,17 +341,26 @@ fun ReaderScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        TextButton(onClick = { showMenu = false }) { Text(s.toc) }
+                        // Quote: save the current text selection as a highlight
+                        TextButton(onClick = {
+                            webView?.evaluateJavascript("selText()") { raw ->
+                                val text = raw?.trim('"')?.replace("\\n", " ")?.replace("\\\"", "\"")?.trim()
+                                if (!text.isNullOrBlank()) {
+                                    onAddQuote(currentPage, text)
+                                    showToast(s.quoteSaved)
+                                } else showToast(s.selectFirst)
+                                exitSelection()
+                                showMenu = false
+                            }
+                        }) { Text(s.quote) }
                         TextButton(onClick = {
                             onAddBookmark(currentPage)
                             showMenu = false
                             showToast(s.bookmarkedPage(currentPage + 1))
                         }) { Text(s.mark) }
-                        TextButton(onClick = { showMenu = false }) { Text(s.textBtn) }
-                        TextButton(onClick = {
-                            showMenu = false
-                            webView?.loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, publishedDate, articleHtml), "text/html", "UTF-8", null)
-                        }) { Text(s.refresh) }
+                        TextButton(onClick = { applyFont(fontPct + 10) }) { Text("А+") }
+                        TextButton(onClick = { applyFont(fontPct - 10) }) { Text("А−") }
+                        TextButton(onClick = { applyDark(!dark) }) { Text("💡", fontSize = 18.sp) }
                     }
                 }
             }
@@ -350,15 +425,18 @@ private fun displayDate(raw: String?): String {
     return "$day.$mo.$y"
 }
 
-private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body: String): String {
+private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body: String, fontPct: Int, dark: Boolean): String {
     val title = escapeHtml(rawTitle)
     val author = escapeHtml(rawAuthor)
     val date = displayDate(rawDate)
-    // author on its own line, published date beneath it
     val meta = buildString {
         append(author)
         if (date.isNotEmpty()) append("<br><span id=\"date\">$date</span>")
     }
+    val basePx = 17.0 * fontPct / 100.0     // A+/A- scale the 17px base
+    val bg = if (dark) "#111111" else "#FFFDF7"
+    val fg = if (dark) "#E6E4DE" else "#242119"
+    val metaFg = if (dark) "#9a968d" else "#6d675c"
     return """
 <!DOCTYPE html>
 <html><head>
@@ -366,47 +444,56 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
 <style>
   html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; }
   body {
-    font-family: sans-serif; font-size: 17px; line-height: 1.55;
-    color: #242119; background: #FFFDF7;
-    box-sizing: border-box; padding: 12px 16px;
+    font-family: sans-serif; font-size: ${"%.1f".format(basePx)}px; line-height: 1.42;
+    color: $fg; background: $bg;
+    box-sizing: border-box; padding: 8px 14px;
+    -webkit-user-select: text;
   }
+  /* tighter margin + full-height columns pack the most lines onto each page */
   #content {
-    height: calc(100vh - 24px);
-    overflow: hidden;   /* makes scrollWidth include overflow columns and enables programmatic scrollLeft */
-    column-gap: 32px;
+    height: calc(100vh - 16px);
+    overflow: hidden;
+    column-gap: 28px;
     column-fill: auto;
-    column-width: calc(100vw - 32px);
+    column-width: calc(100vw - 28px);
   }
   @media (orientation: landscape) {
-    #content { column-width: calc(50vw - 32px); }
+    #content { column-width: calc(50vw - 28px); }
   }
   img { max-width: 100%; height: auto; break-inside: avoid; }
-  h1, h2, h3 { line-height: 1.25; break-after: avoid; }
-  p { margin: 0 0 0.8em; }
-  blockquote { margin: 0.8em 0 0.8em 1em; padding-left: 0.8em; border-left: 3px solid #7257D8; }
-  a { color: #7257D8; }
-  .post-video, iframe { max-width: 100%; break-inside: avoid; }
-  #meta { color: #6d675c; font-size: 13px; margin-bottom: 0.9em; }
-  #title { font-size: 22px; font-weight: 700; line-height: 1.25; margin-bottom: 0.35em; }
-  .video-wrap { break-inside: avoid; }
-  .video-link { display: block; text-decoration: none; color: #7257D8; }
+  h1, h2, h3 { line-height: 1.2; break-after: avoid; }
+  p { margin: 0 0 0.6em; }
+  blockquote { margin: 0.6em 0 0.6em 1em; padding-left: 0.8em; border-left: 3px solid #7257D8; }
+  a { color: #7ea0ff; }
+  #meta { color: $metaFg; font-size: 0.8em; margin-bottom: 0.7em; }
+  #title { font-size: 1.3em; font-weight: 700; line-height: 1.2; margin-bottom: 0.3em; }
+  .video-link { display: block; text-decoration: none; color: #7ea0ff; }
   .video-link img { display: block; width: 100%; border-radius: 8px; }
   .video-label { display: block; margin-top: 6px; font-weight: 600; }
 </style>
 <script>
   function el() { return document.getElementById('content'); }
   function stride() { return window.innerWidth; }
-  // -0.02 absorbs the trailing gap/margin so an exact fit doesn't round up a phantom page
-  function pages() {
-    return Math.max(1, Math.ceil(el().scrollWidth / stride() - 0.02));
-  }
+  function pages() { return Math.max(1, Math.ceil(el().scrollWidth / stride() - 0.02)); }
   function goTo(p) { el().scrollLeft = Math.round(p * stride()); }
-  // href of an anchor at viewport point (x,y) in CSS px, walking up from the hit element
   function hrefAt(x, y) {
     var e = document.elementFromPoint(x, y);
     while (e) { if (e.tagName === 'A' && e.getAttribute('href')) return e.href; e = e.parentElement; }
     return '';
   }
+  function setFontPct(p) { document.body.style.fontSize = (17 * p / 100) + 'px'; }
+  function setDark(d) {
+    document.body.style.background = d ? '#111111' : '#FFFDF7';
+    document.body.style.color = d ? '#E6E4DE' : '#242119';
+  }
+  // select the word at a point so native selection handles appear for quoting
+  function selectWordAt(x, y) {
+    var r = document.caretRangeFromPoint(x, y); if (!r) return;
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    try { s.modify('move','backward','word'); s.modify('extend','forward','word'); } catch(e) {}
+  }
+  function selText() { return window.getSelection().toString(); }
+  function clearSel() { var s = window.getSelection(); if (s) s.removeAllRanges(); }
 </script>
 </head><body>
 <div id="content">

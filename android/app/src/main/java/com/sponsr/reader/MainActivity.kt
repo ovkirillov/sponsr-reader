@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
         val readProgress by vm.readProgress.collectAsState()
         val recentlyRead by vm.recentlyRead.collectAsState()
         val displayProfile by vm.displayProfile.collectAsState()
+        val readerFontPct by vm.readerFontPct.collectAsState()
+        val readerDark by vm.readerDark.collectAsState()
         val artPage by vm.articlesPage.collectAsState()
         val artSortNewest by vm.articlesSortNewest.collectAsState()
         val artUnread by vm.articlesUnreadOnly.collectAsState()
@@ -223,12 +225,17 @@ class MainActivity : ComponentActivity() {
                         packageDir = art.packageDir,
                         initialPage = progress?.currentPage ?: 0,
                         showHints = navHints,
+                        initialFontPct = readerFontPct,
+                        initialDark = readerDark,
                         onBackClick = { navController.popBackStack() },
                         onCloseUnread = { vm.markUnread(art.id); navController.popBackStack() },
                         onProgressChange = { page, total -> vm.saveProgress(art.id, page, total) },
                         onAddBookmark = { page ->
                             vm.addBookmark(art.id, page, "${art.title} — page ${page + 1}")
-                        }
+                        },
+                        onAddQuote = { page, text -> vm.addQuote(art.id, page, text) },
+                        onFontChange = { vm.setReaderFontPct(it) },
+                        onThemeChange = { vm.setReaderDark(it) }
                     )
                 }
             }
