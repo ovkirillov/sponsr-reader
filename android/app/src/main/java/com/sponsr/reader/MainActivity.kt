@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
                         text = bm.text,
                         articleId = bm.articleId,
                         articleTitle = article?.title ?: bm.articleId,
+                        author = article?.let { a -> authors.find { it.id == a.authorId }?.name } ?: "",
                         authorId = article?.authorId ?: "",
                         sourceUrl = article?.sourceUrl ?: "",
                         anchorFraction = bm.anchorFraction,
@@ -233,8 +234,8 @@ class MainActivity : ComponentActivity() {
                         onBackClick = { navController.popBackStack() },
                         onCloseUnread = { vm.markUnread(art.id); navController.popBackStack() },
                         onProgressChange = { frac, page, total -> vm.saveProgress(art.id, frac, page, total) },
-                        onAddBookmark = { page ->
-                            vm.addBookmark(art.id, page, "${art.title} — page ${page + 1}")
+                        onAddBookmark = { page, frac ->
+                            vm.addBookmark(art.id, page, frac, "${art.title} — page ${page + 1}")
                         },
                         onAddQuote = { frac, text -> vm.addQuote(art.id, frac, text) },
                         onFontChange = { vm.setReaderFontPct(it) },

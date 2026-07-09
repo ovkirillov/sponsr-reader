@@ -52,7 +52,7 @@ fun ReaderScreen(
     onBackClick: () -> Unit,
     onCloseUnread: () -> Unit,
     onProgressChange: (fraction: Float, currentPage: Int, totalPages: Int) -> Unit,
-    onAddBookmark: (page: Int) -> Unit,
+    onAddBookmark: (page: Int, fraction: Float) -> Unit,
     onAddQuote: (fraction: Float, text: String) -> Unit = { _, _ -> },
     onFontChange: (Int) -> Unit = {},
     onThemeChange: (Boolean) -> Unit = {}
@@ -348,7 +348,7 @@ fun ReaderScreen(
                             }
                         }) { Text(s.quote) }
                         TextButton(onClick = {
-                            onAddBookmark(currentPage)
+                            onAddBookmark(currentPage, fractionNow())
                             showMenu = false
                             showToast(s.bookmarkedPage(currentPage + 1))
                         }) { Text(s.mark) }

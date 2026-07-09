@@ -29,10 +29,9 @@ fun BookmarksScreen(
 ) {
     val s = LocalStrings.current
     val context = LocalContext.current
-    // order: Закладки, Заметки, Цитаты
+    // only Закладки and Цитаты
     val filters = listOf(
         s.filterBookmarks to BookmarkType.BOOKMARK,
-        s.filterNotes to BookmarkType.NOTE,
         s.filterHighlights to BookmarkType.HIGHLIGHT
     )
     var selectedType by remember { mutableStateOf(BookmarkType.BOOKMARK) }
@@ -132,11 +131,10 @@ fun BookmarksScreen(
                                     .fillMaxWidth()
                                     .combinedClickable(
                                         onClick = {
-                                            when {
-                                                selecting && isQuote -> toggleSelect(bm)
-                                                isQuote -> onQuoteClick(bm.articleId, bm.anchorFraction)
-                                                else -> {}
-                                            }
+                                            // quotes in select mode toggle; otherwise both
+                                            // quotes and bookmarks open the article at their anchor
+                                            if (selecting && isQuote) toggleSelect(bm)
+                                            else onQuoteClick(bm.articleId, bm.anchorFraction)
                                         },
                                         onLongClick = {
                                             if (isQuote) menuForId = bm.id else deleteId = bm.id
@@ -146,8 +144,15 @@ fun BookmarksScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     if (isQuote) {
-                                        // quotes: text only (no page / position / type badge)
+                                        // quotes: text, then the author on its own line
                                         Text("«${bm.text}»", style = MaterialTheme.typography.bodyLarge)
+                                        if (bm.author.isNotBlank()) {
+                                            Text(
+                                                bm.author,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     } else {
                                         Text("\"${bm.text}\"", style = MaterialTheme.typography.bodyLarge, maxLines = 2)
                                         Text(
@@ -192,6 +197,7 @@ data class BookmarkItem(
     val text: String,
     val articleId: String,
     val articleTitle: String,
+    val author: String,
     val authorId: String,
     val sourceUrl: String,
     val anchorFraction: Float,

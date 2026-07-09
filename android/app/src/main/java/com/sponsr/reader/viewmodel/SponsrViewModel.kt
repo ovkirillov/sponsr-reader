@@ -329,13 +329,14 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { progressDao.deleteForArticle(articleId) }
     }
 
-    fun addBookmark(articleId: String, page: Int, textPreview: String) {
+    fun addBookmark(articleId: String, page: Int, fraction: Float, textPreview: String) {
         viewModelScope.launch {
             bookmarkDao.insert(Bookmark(
                 articleId = articleId,
                 pageNumber = page,
                 text = textPreview,
-                createdAt = nowIso()
+                createdAt = nowIso(),
+                anchorFraction = fraction
             ))
             loadBookmarks()
         }
