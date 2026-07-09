@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>SponsrReader — Статус проекта (2026-07-09)</title>
+<style>
+:root{--bg:#0f1115;--panel:#171b22;--panel2:#202632;--text:#eef2f7;--muted:#aeb8c7;--line:#313847;--accent:#8ab4ff;--ok:#7ee787;--warn:#ffd166;--bad:#ff7b72;--code:#10151d;--vio:#b39cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{padding:34px 36px;border-bottom:1px solid var(--line);background:linear-gradient(135deg,#172033,#10131a)}
+h1{margin:0 0 6px;font-size:28px}
+h2{margin:30px 0 12px;font-size:22px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{margin:22px 0 8px;font-size:17px;color:var(--accent)}
+h4{margin:16px 0 6px;font-size:15px}
+p{margin:8px 0;color:var(--muted)}
+main{max-width:1120px;margin:0 auto;padding:24px 24px 70px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;margin:16px 0}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+code{background:#0c1017;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:#dbe8ff}
+pre{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;color:#dbe8ff;font-size:12.5px;line-height:1.5}
+.table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13.5px}
+.table th,.table td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.table th{background:var(--panel2);color:#fff}
+ul,ol{color:var(--muted);margin:8px 0 8px 2px;padding-left:22px}
+li{margin:5px 0}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:11px;margin:2px 4px 2px 0;color:var(--muted)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.vio{color:var(--vio)}
+.status{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:600}
+.s-done{background:#14532d;color:var(--ok);border:1px solid #22c55e44}
+.s-test{background:#0e3a52;color:#7ecbff;border:1px solid #38bdf844}
+.s-part{background:#713f12;color:var(--warn);border:1px solid #fbbf2444}
+.toc a{color:var(--accent);text-decoration:none}
+.toc a:hover{text-decoration:underline}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.kpi{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
+.kpi .n{font-size:26px;font-weight:700}
+.tag{font-size:11px;color:var(--muted)}
+.tech{border-left:3px solid var(--vio);padding-left:14px;margin:18px 0}
+.footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+.lead{font-size:16px;color:var(--text)}
+</style>
+</head>
+<body>
+<header>
+  <h1>SponsrReader — полный статус проекта</h1>
+  <p>Сгенерировано: 2026-07-09 11:10 · Ветка <code>master</code> · HEAD <code>7caa017</code></p>
+  <span class="pill">Python-коллектор</span><span class="pill">Парсер-пайплайн</span><span class="pill">Android · Jetpack Compose</span><span class="pill">Room</span><span class="pill">WorkManager</span><span class="pill">Живой синк sponsr.ru</span>
+</header>
+<main>
+
+<section class="card toc">
+  <h2 style="margin-top:0">Содержание</h2>
+  <ol>
+    <li><a href="#overview">Общее описание</a></li>
+    <li><a href="#arch">Архитектура и структура</a></li>
+    <li><a href="#done">Реализованные функции</a></li>
+    <li><a href="#verified">Проверенные функции (девайс-тесты)</a></li>
+    <li><a href="#techniques">Методы и приёмы, освоенные за сессию</a></li>
+    <li><a href="#debt">Известные ограничения и техдолг</a></li>
+    <li><a href="#log">История коммитов сессии</a></li>
+  </ol>
+</section>
+
+<!-- ============ OVERVIEW ============ -->
+<section id="overview" class="card">
+<h2>1. Общее описание</h2>
+<p class="lead">SponsrReader — офлайн-first Android-читалка платных подписок с <a href="https://sponsr.ru" style="color:var(--accent)">sponsr.ru</a>, рассчитанная в первую очередь на e-ink устройства (тестовые: Onyx <b>Faraday 2</b> и LCD <b>Redmi 8</b>). Приложение скачивает статьи авторов, на которых подписан пользователь, хранит их локально и даёт постраничную «книжную» читалку без прокрутки, с закладками, цитатами, прогрессом чтения и настройками под e-ink.</p>
+
+<div class="grid" style="margin-top:14px">
+  <div class="kpi"><div class="n" style="color:var(--ok)">26</div><div class="tag">Kotlin-файлов</div></div>
+  <div class="kpi"><div class="n" style="color:var(--accent)">5</div><div class="tag">Python-скриптов</div></div>
+  <div class="kpi"><div class="n" style="color:var(--vio)">3</div><div class="tag">версии схемы Room</div></div>
+  <div class="kpi"><div class="n" style="color:var(--warn)">17</div><div class="tag">pytest-тестов парсера</div></div>
+  <div class="kpi"><div class="n">2</div><div class="tag">тестовых устройства</div></div>
+</div>
+
+<h3>Ключевые принципы</h3>
+<ul>
+  <li>Только собственный аккаунт пользователя; вход вручную (Yandex SmartCaptcha), пароли не хранятся — только cookie сессии.</li>
+  <li>Офлайн-first: статьи и метаданные лежат в локальной Room-БД, чтение работает без сети.</li>
+  <li>Дизайн под e-ink: плоские поверхности без градиентных теней, векторные иконки, крупные элементы, «книжная» постраничная навигация.</li>
+</ul>
+</section>
+
+<!-- ============ ARCH ============ -->
+<section id="arch" class="card">
+<h2>2. Архитектура и структура</h2>
+<p>Две подсистемы: <b>Python-инструментарий</b> (сбор образцов + парсер, для разработки и офлайн-загрузки) и <b>Android-приложение</b> (основной продукт, включая самостоятельный живой синк).</p>
+
+<pre>python/
+  collect_sponsr_samples.py   Playwright-коллектор (ручной логин, --push-only, --push-device)
+  parse_articles.py           HTML → нормализованный пакет (article.json + content.html + assets/)
+  audit_selectors.py          аудит стабильности CSS/JSON-селекторов по корпусу образцов
+  parser_rules.json           зафиксированные правила извлечения (__NEXT_DATA__ → meta → DOM)
+  test_parse_articles.py      17 pytest-тестов на корпусе образцов
+
+android/app/src/main/java/com/sponsr/reader/
+  MainActivity.kt             NavHost, проброс состояния из ViewModel в экраны
+  viewmodel/SponsrViewModel.kt  StateFlow-стор, синк, прогресс, закладки/цитаты
+  data/                       Room: Author, Article, Bookmark, ReadingProgress + DAO + БД + UserPrefs(DataStore)
+  worker/SponsrSyncWorker.kt  режимы MODE_LOCAL (пакеты по adb) и MODE_LIVE
+  worker/LiveSync.kt          прямой сбор с sponsr.ru по сессии WebView
+  ui/reader/ReaderScreen.kt   постраничный WebView-ридер (колонки CSS, тап-зоны, выделение)
+  ui/articles, ui/bookmarks, ui/home, ui/settings, ui/help, ui/login
+  ui/Strings.kt               Compose-локализация RU/EN
+  ui/Components.kt            BackButton, listRowHeight()</pre>
+
+<h3>Поток данных</h3>
+<p><b>Локальный путь:</b> коллектор собирает страницы → <code>parse_articles.py</code> делает пакеты → adb-пуш в внешнюю папку приложения → <code>SponsrSyncWorker (MODE_LOCAL)</code> импортирует в Room. <b>Живой путь:</b> вход в WebView → cookie <code>SESS</code> → <code>LiveSync</code> ходит на sponsr.ru, парсит <code>__NEXT_DATA__</code>, чистит через JSoup, кладёт в Room. UI читает из <code>SponsrViewModel</code> (StateFlow), настройки — из DataStore.</p>
+</section>
+
+<!-- ============ IMPLEMENTED ============ -->
+<section id="done" class="card">
+<h2>3. Реализованные функции</h2>
+
+<h3>Сбор и парсинг (Python)</h3>
+<table class="table">
+<tr><th>Функция</th><th>Детали</th></tr>
+<tr><td>Коллектор с сохранением сессии</td><td>Playwright, ручной логин (обход SmartCaptcha), <code>--push-only</code> (пуш готовых пакетов без пересбора), <code>--push-device</code>, adb-автопоиск, <code>session/</code> с куками не пушится.</td></tr>
+<tr><td>Парсер-пайплайн (Фаза 3)</td><td>Нормализует статью в <code>article.json</code> + очищенный <code>content.html</code> + <code>assets/</code>; дедуп по <code>post_id</code>; пейволл-посты не сохраняются; плейсхолдер видео.</td></tr>
+<tr><td>Аудит селекторов (Фаза 2)</td><td>Метрика покрытия по корпусу; правила зафиксированы в <code>parser_rules.json</code> (приоритет <code>__NEXT_DATA__</code> → og/JSON-LD → DOM).</td></tr>
+</table>
+
+<h3>Синхронизация</h3>
+<table class="table">
+<tr><th>Функция</th><th>Детали</th></tr>
+<tr><td>Живой синк с sponsr.ru</td><td>OkHttp-подобный <code>HttpURLConnection</code> с куками сессии; лента → проекты подписок; страницы автора через <code>?page=N</code>; извлечение по <code>__NEXT_DATA__</code>; вежливые лимиты (пауза 1.2–1.8 с, потолок запросов); дедуп по id; обработка 401/403 и редиректа на <code>/auth/</code>.</td></tr>
+<tr><td>Снятие лимита «Синхронизировать с даты»</td><td>Bulk-режим листает автора вглубь до даты без ограничения по числу статей; счётчик прогресса через <code>WorkManager.setProgress</code>.</td></tr>
+<tr><td>Фильтр по автору</td><td>Выпадающий список подписок в настройках (живые проекты ∪ авторы из БД); live-режим синкает только выбранного.</td></tr>
+<tr><td>Периодический автосинк</td><td>Раз в сутки при включённой «Автозагрузке», <code>initialDelay 24h</code>, отдельное уникальное имя работы.</td></tr>
+<tr><td>Целостность БД</td><td><code>PRAGMA quick_check</code> при старте; атомарный импорт (автор+статья) в <code>withTransaction</code>.</td></tr>
+</table>
+
+<h3>Читалка</h3>
+<table class="table">
+<tr><th>Функция</th><th>Детали</th></tr>
+<tr><td>Постраничная навигация</td><td>CSS-мультиколонки в WebView, шаг = ровно <code>100vw</code>; портрет 1 колонка / ландшафт 2; невидимые тап-зоны (верх/центр/низ).</td></tr>
+<tr><td>Позиция, привязанная к тексту</td><td>Прогресс хранится долей контента (0..1), а не номером страницы — переживает смену размера шрифта.</td></tr>
+<tr><td>Размер шрифта А+/А−, тема</td><td>Пересчёт числа страниц с сохранением позиции; переключатель тёмная/светлая (иконка лампочки); всё в DataStore.</td></tr>
+<tr><td>Выделение и цитаты</td><td>Долгий тап → нативное выделение с маркерами; меню «Цитата» сохраняет выделенный текст; индикатор режима в верхней панели.</td></tr>
+<tr><td>Закладки/цитаты/прогресс</td><td>Закладка страницы и цитата привязаны к позиции; тап открывает статью на месте; «закрыть и пометить непрочитанным» (зачёркнутый глаз).</td></tr>
+<tr><td>Видео</td><td>Мёртвый офлайн-iframe заменён карточкой: постер + ссылка «Watch video online», открывается во внешнем браузере.</td></tr>
+</table>
+
+<h3>Списки, закладки, настройки, прочее</h3>
+<table class="table">
+<tr><th>Функция</th><th>Детали</th></tr>
+<tr><td>Список статей</td><td>Отметки прочтения (● новое / ◐ читается / ✓ прочитано); сортировка новые/старые; рабочий поиск; пагинация иконками в одну строку (в начало / выбрать дату / в конец); авто-подбор целого числа плашек под высоту экрана; состояние (страница/фильтр/сортировка) сохраняется, фильтры — в DataStore (переживают убийство процесса на Onyx).</td></tr>
+<tr><td>Экран закладок</td><td>Два раздела: Закладки и Цитаты; у цитаты автор отдельной строкой; тап открывает статью на месте; управление цитатами по долгому тапу: удалить / поделиться (с ссылкой на источник) / выбрать → слияние нескольких цитат одного автора в одну.</td></tr>
+<tr><td>Главный экран</td><td>«Недавно читали» = реально открытые статьи с датами (кликабельны); чип авторизации отражает наличие сессии; индикатор синка.</td></tr>
+<tr><td>Настройки</td><td>Вход через WebView; язык RU/EN (живое переключение); профиль экрана LCD/OLED/Kaleido (циклится, хранится); тумблеры автозагрузки и подсказок; синк с даты; удаление старого контента.</td></tr>
+<tr><td>Справка и о приложении</td><td>Версия, дата сборки (BuildConfig), схема активных зон страницы чтения.</td></tr>
+<tr><td>Авторизация</td><td>Ручной вход в WebView (SmartCaptcha), автозакрытие по появлению куки <code>SESS</code>, кнопка «Готово» как страховка.</td></tr>
+</table>
+</section>
+
+<!-- ============ VERIFIED ============ -->
+<section id="verified" class="card">
+<h2>4. Проверенные функции (на устройствах)</h2>
+<p>Redmi 8 (LCD, Android 10) — проверялся через adb со скриншотами. Faraday 2 (Onyx e-ink) — визуальная проверка пользователем после доставки APK.</p>
+<table class="table">
+<tr><th>Что проверено</th><th>Устройство</th><th>Результат</th></tr>
+<tr><td>Пуш пакетов и локальный синк (импорт 20/26 статей)</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Живой синк с реальной сессией (15+15 новых, дедуп, пейволл пропущен)</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Снятие лимита: 78 статей в БД (было ~35)</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Постраничное листание, счётчик, ландшафт (2 колонки)</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Сохранение/восстановление позиции чтения и страницы списка</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Целостность БД: force-stop посреди синка и полный ребут — данные целы</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Полный цикл авторизации с капчей, автозакрытие по куке</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Миграция схемы v2→v3 на существующей установке — без потери данных</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Отметки чтения, сортировка, поиск, пагинация списка</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Выделение текста: маркеры, индикатор в верхней панели не закрывает текст</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Ссылка на видео открывает внешний браузер; листание не сломано</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Закладка на стр.3 → тап открывает статью на 3/5; автор под цитатой</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Профиль экрана циклится и запоминается; язык переключается</td><td>Redmi 8</td><td class="ok">✓</td></tr>
+<tr><td>Календарь-иконка цветная, векторные иконки чёткие на e-ink</td><td>Faraday 2</td><td class="ok">✓</td></tr>
+<tr><td>Слияние цитат и «Поделиться» — код есть, сквозной девайс-тест не гонялся</td><td>—</td><td class="s-part">частично</td></tr>
+</table>
+</section>
+
+<!-- ============ TECHNIQUES ============ -->
+<section id="techniques" class="card">
+<h2>5. Методы и приёмы, освоенные за сессию</h2>
+<p>Приёмы, которые пришлось найти и применить по ходу работы — с проблемой, решением и деталями реализации.</p>
+
+<div class="tech">
+<h3>5.1 Доставка APK на Onyx Faraday 2 без adb (через MTP-COM)</h3>
+<p><b>Проблема:</b> у Onyx не открываются «Параметры разработчика» (7 тапов по «Версия»/«Neo Reader» не срабатывают), поэтому нет ни USB-, ни сетевой отладки (<code>adb connect 192.168.0.14:5555</code> отвергается — порт закрыт). Устройство видно только как MTP «портативное».</p>
+<p><b>Решение:</b> копирование APK в папку <code>Download</code> через <code>Shell.Application</code> COM. Ключевые тонкости:</p>
+<ul>
+<li><code>CopyHere</code> <b>асинхронный</b>: если хост-процесс завершится, передача обрывается. Таймауты инструмента (2–5 мин) убивают процесс на полпути → копировать нужно из <b>отделённого</b> процесса: <code>Start-Process pwsh -File script.ps1 -WindowStyle Hidden</code>, который пишет файл-маркер; затем следить за маркером.</li>
+<li>Индексы <code>GetDetailsOf</code> на этой системе: <b>2 = Размер</b> (столбец 1 возвращал мусор).</li>
+<li>MTP-таймстемпы ненадёжны → для проверки, что скопирован нужный билд, файл <b>тянут обратно и сравнивают SHA-256</b> с исходником (размер не различает два билда одного размера).</li>
+</ul>
+<p><b>Итоговый вывод:</b> надёжнее всего — класть APK в <code>C:\Users\OK\YandexDisk\Загрузки\SponsrReader.apk</code>; Яндекс.Диск сам синхронизирует его на читалку. Это полностью обошло капризный MTP (который к тому же зависает, когда на устройстве активно foreground-приложение).</p>
+</div>
+
+<div class="tech">
+<h3>5.2 Драйв Redmi 8 / MIUI через adb для автотестов</h3>
+<ul>
+<li>adb не в PATH → <code>$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe</code>.</li>
+<li><code>uiautomator dump</code> на MIUI+Compose падает с «could not get idle state» → UI управляется <code>adb shell input tap X Y</code> по скриншотам.</li>
+<li>Консоль cp1251 → Python-скрипты запускать с <code>PYTHONIOENCODING=utf-8</code> и без не-ASCII (напр. <code>→</code>) в выводе <code>rich</code>.</li>
+<li>Экраны Articles/Bookmarks/Settings — «pushed» без нижней навигации: попасть в них можно только с Главной (частая ошибка навигации при скриптовании).</li>
+</ul>
+</div>
+
+<div class="tech">
+<h3>5.3 Постраничная читалка на CSS-мультиколонках в WebView</h3>
+<p><b>Идея:</b> тело статьи раскладывается по горизонтальным колонкам с шагом ровно <code>100vw</code>; страница N начинается на <code>scrollLeft = N · innerWidth</code>. Портрет — одна колонка, ландшафт — две (media query), шаг тот же.</p>
+<p><b>Не очевидные грабли:</b></p>
+<ul>
+<li><code>overflow:hidden</code> обязан быть на самом элементе <code>#content</code> — только тогда <code>scrollWidth</code> учитывает переполнение колонок и работает программный <code>scrollLeft</code>. <code>window.scrollTo</code> при <code>overflow:hidden</code> на body не действует.</li>
+<li><b>Прозрачный WebView</b> оставляет тонкий полупрозрачный шов композитинга по левому краю на ряде GPU/e-ink → фон делаем непрозрачным под цвет страницы (<code>setBackgroundColor</code>), для тёмной темы — тёмным.</li>
+<li>Скролл колонок округляем до целого пикселя (<code>Math.round(p·stride())</code>), иначе дробный <code>scrollLeft</code> подрезает левую кромку текста.</li>
+<li>После поворота/подгрузки удалённых картинок колонки перетекают → <code>addOnLayoutChangeListener</code> + отложенные повторы восстановления позиции.</li>
+</ul>
+</div>
+
+<div class="tech">
+<h3>5.4 Позиция чтения, привязанная к тексту (а не к номеру страницы)</h3>
+<p><b>Проблема:</b> при смене размера шрифта число страниц меняется, номер страницы указывает на другой текст.</p>
+<p><b>Решение:</b> хранить позицию долей контента <code>scrollLeft/scrollWidth</code> (0..1) в колонке <code>anchorFraction</code> (Room v3). При восстановлении — <code>goToFrac(f)</code> ставит <code>scrollLeft = f·scrollWidth</code> и <b>снапит к ближайшей колонке</b>. При изменении шрифта позиция сохраняется по доле. Тот же якорь используют закладки и цитаты для перехода «на место».</p>
+</div>
+
+<div class="tech">
+<h3>5.5 Живой сбор с sponsr.ru (Next.js <code>__NEXT_DATA__</code>)</h3>
+<ul>
+<li>Проекты подписок — из <code>props.pageProps.posts[]</code> ленты (<code>project_url/project_id/project_title</code>), дедуп по id; фолбэк на авторов из БД.</li>
+<li>Список постов автора — <code>props.pageProps.posts.list[]</code> (объект <code>{total,list,page,limit}</code>, не массив); URL статьи строится как <code>sponsr.ru/&lt;slug&gt;/&lt;id&gt;/</code>; пагинация <code>?page=N</code>.</li>
+<li><b>Тело статьи:</b> <code>post.text.text</code> (dict или JSON-строка) содержит <b>полное</b> тело, включая видео-embed. <code>formatedBreakPost</code> <b>теряет</b> видео — только фолбэк. Этот вывод исправил раннюю ошибку разведки селекторов.</li>
+<li>Сессия — cookie <code>SESS</code> из <code>CookieManager</code> (общий с WebView-логином); 401/403 или редирект на <code>/auth/</code> → «сессия истекла».</li>
+</ul>
+</div>
+
+<div class="tech">
+<h3>5.6 Выделение текста поверх невидимых тап-зон</h3>
+<p><b>Конфликт:</b> три полноэкранных <code>clickable</code>-оверлея съедали все касания — ни ссылки в тексте, ни выделение не работали.</p>
+<p><b>Решение:</b> один слой <code>pointerInput</code> с <code>detectTapGestures</code>. По тапу через JS <code>document.elementFromPoint</code> (функция <code>hrefAt</code>) проверяется, попал ли тап в ссылку → открыть внешне; иначе — зона листания/меню. По <b>долгому тапу</b> включается режим выделения: оверлей верх/центр снимается (касания уходят в WebView → нативные маркеры двигаются), остаётся только нижняя полоса для меню; JS <code>selectWordAt(x,y)</code> через <code>caretRangeFromPoint</code> выделяет слово, <code>window.getSelection().toString()</code> отдаёт цитату. Индикатор режима — в верхней панели, чтобы не закрывать выделяемый текст.</p>
+</div>
+
+<div class="tech">
+<h3>5.7 Три уровня персистентности состояния (и почему это важно на e-ink)</h3>
+<ul>
+<li><code>rememberSaveable</code> — переживает пересоздание composable в рамках одной записи backstack.</li>
+<li><b>ViewModel StateFlow</b> — переживает навигацию Home⇄Articles (VM привязан к Activity), но <b>не</b> переживает убийство процесса.</li>
+<li><b>DataStore</b> — переживает <b>убийство процесса</b>. Onyx агрессивно убивает приложение при уходе на задний план → фильтры/сортировку списка и настройки читалки храним в DataStore.</li>
+</ul>
+</div>
+
+<div class="tech">
+<h3>5.8 Прочие приёмы</h3>
+<ul>
+<li><b>Векторные иконки под e-ink</b> (Compose <code>Canvas</code>) вместо emoji — зачёркнутый глаз «пометить непрочитанным» рисуется как овал+зрачок+диагональ, стабильно чёток на e-ink.</li>
+<li><b>Равномерное распределение плашек</b>: строки списка получают <code>Modifier.weight(1f).heightIn(max = rowH·2)</code> — заполняют карточку целым числом строк, но короткая последняя страница не растягивается в гигантские блоки.</li>
+<li><b>Прогресс синка в UI</b>: <code>CoroutineWorker.setProgress</code> → <code>WorkInfo.progress</code> → строка статуса «Syncing… N new (checked M)».</li>
+<li><b>Room-миграции</b>: ушли от деструктивного фолбэка к явным <code>MIGRATION_1_2/2_3</code>; <code>PRAGMA quick_check</code> при старте с пересозданием БД при коррупции (контент пере-синкается).</li>
+<li><b>Компоновка периодической работы</b>: <code>initialDelay 24h</code> + <code>KEEP</code> при старте / <code>UPDATE</code> из тумблера — иначе первый периодический запуск срабатывал сразу и дублировал ручной синк.</li>
+<li><b>Compose-локализация</b> без ресурсов Android: полная таблица строк на язык через <code>staticCompositionLocalOf</code>; смена языка = подмена таблицы и рекомпозиция, работает на любом API без пересоздания Activity.</li>
+<li><b><code>buildConfigField</code> с датой сборки</b> в Kotlin-DSL: <code>java.time</code> не резолвится в скрипте — нужен <code>import java.text.SimpleDateFormat</code> вверху <code>build.gradle.kts</code> + <code>buildFeatures { buildConfig = true }</code>.</li>
+<li><b>Плейсхолдер видео</b>: iframe kinescope мёртв офлайн (проверка referer) → парсер (Python и Kotlin) заменяет его карточкой постер+ссылка на статью-источник; тап открывает внешний браузер.</li>
+<li><b>Ожидание фоновых задач</b>: инструмент <code>Monitor</code> с <code>until</code>-циклом по файлу-маркеру вместо блокирующих <code>sleep</code>.</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ DEBT ============ -->
+<section id="debt" class="card">
+<h2>6. Известные ограничения и техдолг</h2>
+<ul>
+<li><span class="warn">Профиль экрана</span> (LCD/OLED/Kaleido) пока только запоминается — не влияет на реальную отрисовку (контраст/палитру).</li>
+<li><span class="warn">Офлайн-кэш картинок живого синка</span> не реализован: изображения остаются абсолютными URL <code>media.sponsr.ru</code> и требуют сети (<code>packageDir = null</code>).</li>
+<li><span class="warn">Тумбнейлы/ссылки видео в уже загруженных статьях</span> используют старый формат — постер и ссылка на источник появляются только на статьях новых синков (существующий <code>content.html</code> не переписывается из-за дедупа).</li>
+<li><span class="warn">Старые закладки</span>, созданные до привязки к тексту, открываются с начала статьи (у них <code>anchorFraction = 0</code>).</li>
+<li><span class="warn">Слияние цитат и «Поделиться»</span> реализованы, но сквозной девайс-тест не гонялся (сложно сскриптовать выделение).</li>
+<li><span class="warn">Малоактивные подписки</span>, не попавшие в первые ~20 постов ленты, подхватываются только когда лента пуста (фолбэк на авторов из БД).</li>
+<li><span class="warn">Faraday 2</span> тестируется только визуально (нет adb) — регресс ловится на Redmi 8.</li>
+</ul>
+</section>
+
+<!-- ============ LOG ============ -->
+<section id="log" class="card">
+<h2>7. История коммитов (сессия)</h2>
+<table class="table">
+<tr><th>Хеш</th><th>Дата</th><th>Описание</th></tr>
+<tr><td><code>7caa017</code></td><td>2026-07-09</td><td>Закладки: убран раздел «Заметки», автор под цитатой, тап открывает на месте</td></tr>
+<tr><td><code>4c7a1c0</code></td><td>2026-07-09</td><td>Ридер: индикатор выделения перенесён в верхнюю панель</td></tr>
+<tr><td><code>5c036a4</code></td><td>2026-07-09</td><td>Позиции чтения, привязанные к тексту + управление цитатами (Room v3)</td></tr>
+<tr><td><code>fb32da5</code></td><td>2026-07-08</td><td>Ридер: шрифт/тема/цитаты; персист фильтров списка; плотная страница</td></tr>
+<tr><td><code>0a4f816</code></td><td>2026-07-08</td><td>Кнопка «назад» = треугольник; видео-ссылки внешне + постер</td></tr>
+<tr><td><code>9cbbc1f</code></td><td>2026-07-08</td><td>Распределение плашек по высоте; «закрыть и пометить непрочитанным»</td></tr>
+<tr><td><code>d2167ad</code></td><td>2026-07-08</td><td>Убран профиль-чип с Главной; авто-подбор плашек; иконочный пейджер в одну строку</td></tr>
+<tr><td><code>b508081</code></td><td>2026-07-07</td><td>Главная: горизонтально-прокручиваемый ряд чипов</td></tr>
+<tr><td><code>99304e1</code></td><td>2026-07-07</td><td>UI-пакет: заметная «назад», персист состояния списка, реальные «недавно читали», рабочий поиск</td></tr>
+<tr><td><code>be8b620</code></td><td>2026-07-07</td><td>Сохранение страницы списка и позиции чтения при навигации</td></tr>
+<tr><td><code>2a8fbfd</code></td><td>2026-07-06</td><td>Синк без лимита + счётчик; сортировка/переход/отметки; экран справки; e-ink полировка</td></tr>
+<tr><td><code>24858ea</code></td><td>2026-07-06</td><td>Ридер: устранён полупрозрачный шов по левому краю</td></tr>
+<tr><td><code>6d56094</code></td><td>2026-07-06</td><td>Полная локализация RU/EN с рабочим переключением языка</td></tr>
+<tr><td><code>b917a59</code></td><td>2026-07-06</td><td>Отметки чтения, синк всего автора, фильтр «Непрочитанные», плоский e-ink UI</td></tr>
+<tr><td><code>bb82302</code></td><td>2026-07-06</td><td>Ридер: дата публикации; заметный нижний пейджер</td></tr>
+<tr><td><code>d92c581</code></td><td>2026-07-06</td><td>Список авторов синка из живых подписок</td></tr>
+<tr><td><code>c0ec59c</code></td><td>2026-07-06</td><td>Проверка целостности БД + фильтр синка по автору</td></tr>
+<tr><td><code>5f072ba</code></td><td>2026-07-06</td><td>Этап 6: живой синк с sponsr.ru по сессии WebView</td></tr>
+<tr><td><code>74e4f6b</code></td><td>2026-07-06</td><td>Этап 7: DataStore-настройки, undo-удаление, фильтры закладок, плейсхолдер видео, пагинация, Room-миграция</td></tr>
+<tr><td><code>a9967a3</code></td><td>2026-07-03</td><td>Ридер: настоящая постраничная навигация (Этап 5)</td></tr>
+<tr><td><code>b3f9598</code></td><td>2026-07-03</td><td>Починка синка (B1–B3), парсер Фазы 2–3, фикс потери данных Room CASCADE</td></tr>
+<tr><td><code>853aede</code></td><td>2026-05-18</td><td>Сохранение сессии (базовая точка до этой серии работ)</td></tr>
+</table>
+</section>
+
+<div class="footer">
+  <p>SponsrReader · полный статус проекта · 2026-07-09 11:10 · каталог <code>C:\Users\OK\Documents\Projects\sponsr-reader\</code></p>
+  <p>Тестовые устройства: Redmi 8 (LCD, adb-проверки) · Digital Ink Faraday 2 (Onyx e-ink, доставка через Яндекс.Диск). Доставка APK: <code>C:\Users\OK\YandexDisk\Загрузки\SponsrReader.apk</code>.</p>
+</div>
+</main>
+</body>
+</html>
