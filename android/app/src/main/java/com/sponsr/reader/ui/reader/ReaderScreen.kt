@@ -58,8 +58,6 @@ fun ReaderScreen(
     onThemeChange: (Boolean) -> Unit = {}
 ) {
     val s = com.sponsr.reader.ui.LocalStrings.current
-    var showMenu by remember { mutableStateOf(false) }
-    var hintText by remember { mutableStateOf("") }
     var currentPage by remember { mutableStateOf(0) }
     var totalPages by remember { mutableStateOf(1) }
     fun fractionNow() = if (totalPages > 0) currentPage.toFloat() / totalPages else 0f
@@ -82,17 +80,6 @@ fun ReaderScreen(
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         } catch (e: Exception) { /* no browser / bad url */ }
-    }
-
-    // Always shows (used for explicit action confirmation, e.g. bookmarking)
-    fun showToast(text: String) {
-        hintText = text
-        scope.launch { delay(600); hintText = "" }
-    }
-
-    // Page-navigation hints — suppressed when the user disables navigation hints
-    fun showHint(text: String) {
-        if (showHints) showToast(text)
     }
 
     fun goToPage(page: Int) {
@@ -133,22 +120,17 @@ fun ReaderScreen(
         webView?.evaluateJavascript("restoreFrac($initialFraction)") { applyPageTotal(it) }
     }
 
-    fun turnPage(delta: Int, hint: String) {
+    fun turnPage(delta: Int) {
         webView?.evaluateJavascript("pages()") { value ->
             val total = value?.toIntOrNull()?.coerceAtLeast(1) ?: 1
             totalPages = total
             if (currentPage > total - 1) currentPage = total - 1
             val target = currentPage + delta
-            when {
-                target < 0 -> showHint(s.hintFirstPage)
-                target > total - 1 -> showHint(s.hintLastPage)
-                else -> {
-                    userTurned = true
-                    currentPage = target
-                    goToPage(target)
-                    showHint(hint)
-                    onProgressChange(target.toFloat() / total, target, total)
-                }
+            if (target in 0..(total - 1)) {
+                userTurned = true
+                currentPage = target
+                goToPage(target)
+                onProgressChange(target.toFloat() / total, target, total)
             }
         }
     }
@@ -169,35 +151,47 @@ fun ReaderScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(s.reader, style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = { com.sponsr.reader.ui.BackButton(onBackClick) },
-                actions = {
-                    // Selection indicator lives in the bar (between title and the mark-unread
-                    // icon) so it never covers the text being selected.
-                    if (selectionMode) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = MaterialTheme.shapes.small
+                // The "Чтение" title is replaced by the reader menu icons.
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Цитата: 1st tap arms text selection (native handles), 2nd tap saves.
+                        IconButton(
+                            onClick = {
+                                if (!selectionMode) {
+                                    selectionMode = true
+                                    webView?.evaluateJavascript("selectStart()", null)
+                                } else {
+                                    webView?.evaluateJavascript("selText()") { raw ->
+                                        val t = raw?.trim('"')?.replace("\\n", " ")?.replace("\\\"", "\"")?.trim()
+                                        if (!t.isNullOrBlank()) onAddQuote(fractionNow(), t)
+                                        exitSelection()
+                                    }
+                                }
+                            },
+                            modifier = Modifier.size(40.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    s.selectMode,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.padding(start = 10.dp)
-                                )
-                                IconButton(onClick = { exitSelection(); showMenu = false }) { Text("✕") }
-                            }
+                            Text("❝", fontSize = 20.sp,
+                                color = if (selectionMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                         }
+                        // Закладка
+                        IconButton(onClick = { onAddBookmark(currentPage, fractionNow()) }, modifier = Modifier.size(40.dp)) {
+                            Text("🔖", fontSize = 18.sp)
+                        }
+                        IconButton(onClick = { applyFont(fontPct + 10) }, modifier = Modifier.size(40.dp)) { Text("А+", fontSize = 15.sp) }
+                        IconButton(onClick = { applyFont(fontPct - 10) }, modifier = Modifier.size(40.dp)) { Text("А−", fontSize = 15.sp) }
+                        // Тема
+                        IconButton(onClick = { applyDark(!dark) }, modifier = Modifier.size(40.dp)) { Text("💡", fontSize = 18.sp) }
+                        // Выйти и оставить непрочитанным
+                        IconButton(onClick = onCloseUnread, modifier = Modifier.size(40.dp)) { StruckEye(MaterialTheme.colorScheme.onSurface) }
                     }
-                    // Close and mark this article unread (struck-through eye)
-                    IconButton(onClick = onCloseUnread) {
-                        StruckEye(MaterialTheme.colorScheme.onSurface)
-                    }
+                },
+                actions = {
                     Text(
                         "${currentPage + 1}/$totalPages",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 16.dp)
+                        modifier = Modifier.padding(end = 12.dp)
                     )
                 }
             )
@@ -248,114 +242,44 @@ fun ReaderScreen(
                 modifier = Modifier.fillMaxSize()
             )
 
+            // Two tap zones only: top 34% = previous page, bottom 66% = next page. No menu
+            // zone (the menu lives in the top bar). In selection mode the WebView owns every
+            // touch so the native selection handles are draggable.
             if (!selectionMode) {
-                // Single gesture layer: tap on a content link opens it externally; long-press
-                // enters selection mode (native text handles for quoting); otherwise the
-                // vertical zone decides prev / next / menu.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .pointerInput(showHints) {
-                            val botPx = 86.dp.toPx()
                             detectTapGestures(
                                 onPress = { off ->
                                     if (showHints) {
-                                        pressZone = when {
-                                            off.y < size.height * 0.28f -> 1
-                                            off.y > size.height - botPx -> 3
-                                            else -> 2
-                                        }
+                                        pressZone = if (off.y < size.height * 0.34f) 1 else 2
                                         tryAwaitRelease()
                                         pressZone = 0
                                     }
                                 },
                                 onLongPress = { off ->
-                                    // Enter quote-selection: select the word under the finger,
-                                    // then hand touches to the WebView so handles are draggable.
+                                    // long-press also arms selection at the touched word
                                     selectionMode = true
                                     webView?.evaluateJavascript("selectWordAt(${off.x / density},${off.y / density})", null)
                                 },
                                 onTap = { off ->
                                     val cx = off.x / density
                                     val cy = off.y / density
-                                    val yTop = off.y < size.height * 0.28f
-                                    val yBot = off.y > size.height - botPx
+                                    val yTop = off.y < size.height * 0.34f
                                     webView?.evaluateJavascript("hrefAt($cx,$cy)") { raw ->
                                         val href = raw?.trim('"')?.takeIf { it.isNotBlank() && it != "null" }
                                         if (href != null) openExternal(href)
-                                        else when {
-                                            yTop -> turnPage(-1, s.hintPrevPage)
-                                            yBot -> showMenu = !showMenu
-                                            else -> turnPage(1, s.hintNextPage)
-                                        }
+                                        else if (yTop) turnPage(-1) else turnPage(1)
                                     }
                                 }
                             )
                         }
                 ) {
                     if (showHints && pressZone == 1)
-                        Box(Modifier.fillMaxWidth().fillMaxHeight(0.28f).align(Alignment.TopCenter)) { ZoneTint(Color(0x407257D8)) }
+                        Box(Modifier.fillMaxWidth().fillMaxHeight(0.34f).align(Alignment.TopCenter)) { ZoneTint(Color(0x407257D8)) }
                     if (showHints && pressZone == 2)
-                        Box(Modifier.fillMaxWidth().fillMaxHeight(0.42f).align(Alignment.Center)) { ZoneTint(Color(0x407257D8)) }
-                    if (showHints && pressZone == 3)
-                        Box(Modifier.fillMaxWidth().height(86.dp).align(Alignment.BottomCenter)) { ZoneTint(Color(0x40277A54)) }
-                }
-            } else {
-                // Selection mode: WebView owns the middle for drag-handles; only the bottom
-                // band stays tappable to open the menu (→ "Цитата"). The selection indicator
-                // is in the top bar so it never covers the text being selected.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(86.dp)
-                        .align(Alignment.BottomCenter)
-                        .pointerInput(Unit) { detectTapGestures { showMenu = !showMenu } }
-                )
-            }
-
-            AnimatedVisibility(
-                visible = hintText.isNotEmpty(),
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.Center)
-            ) {
-                Surface(
-                    color = Color(0xCC242119),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Text(hintText, color = Color.White, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp), fontSize = 16.sp)
-                }
-            }
-
-            if (showMenu) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(bottom = 86.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    // flat + hairline top border instead of a tonal-elevation gradient (e-ink)
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        // Quote: save the current text selection as a highlight
-                        TextButton(onClick = {
-                            webView?.evaluateJavascript("selText()") { raw ->
-                                val text = raw?.trim('"')?.replace("\\n", " ")?.replace("\\\"", "\"")?.trim()
-                                if (!text.isNullOrBlank()) {
-                                    onAddQuote(fractionNow(), text)
-                                    showToast(s.quoteSaved)
-                                } else showToast(s.selectFirst)
-                                exitSelection()
-                                showMenu = false
-                            }
-                        }) { Text(s.quote) }
-                        TextButton(onClick = {
-                            onAddBookmark(currentPage, fractionNow())
-                            showMenu = false
-                            showToast(s.bookmarkedPage(currentPage + 1))
-                        }) { Text(s.mark) }
-                        TextButton(onClick = { applyFont(fontPct + 10) }) { Text("А+") }
-                        TextButton(onClick = { applyFont(fontPct - 10) }) { Text("А−") }
-                        TextButton(onClick = { applyDark(!dark) }) { Text("💡", fontSize = 18.sp) }
-                    }
+                        Box(Modifier.fillMaxWidth().fillMaxHeight(0.66f).align(Alignment.BottomCenter)) { ZoneTint(Color(0x407257D8)) }
                 }
             }
         }
@@ -502,6 +426,14 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
   }
   function selText() { return window.getSelection().toString(); }
   function clearSel() { var s = window.getSelection(); if (s) s.removeAllRanges(); }
+  // arm a selection (handles appear) near the top of the visible column when the Quote button is pressed
+  function selectStart() {
+    var x = Math.round(window.innerWidth * 0.28);
+    var r = document.caretRangeFromPoint(x, 70) || document.caretRangeFromPoint(x, Math.round(window.innerHeight * 0.3));
+    if (!r) return;
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    try { s.modify('move','backward','word'); s.modify('extend','forward','word'); } catch(e) {}
+  }
 </script>
 </head><body>
 <div id="content">
