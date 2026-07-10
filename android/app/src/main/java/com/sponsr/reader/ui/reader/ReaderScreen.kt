@@ -400,6 +400,59 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
 </style>
 <script>
   function el() { return document.getElementById('content'); }
+  // ---- Russian hyphenation: P. Khristov's algorithm (Dymchenko/Varsanofyev mod.) ----
+  // Soft hyphens mark allowed break points; the browser only breaks where a line is full.
+  // Latin words never match the Cyrillic classes, so English text is left untouched (ragged).
+  var SHY = String.fromCharCode(173); // U+00AD soft hyphen
+  var RV = 'аеёиоуыэюяАЕЁИОУЫЭЮЯ';                        // vowels
+  var RC = 'бвгджзклмнпрстфхцчшщБВГДЖЗКЛМНПРСТФХЦЧШЩ';   // consonants
+  var RZ = 'йьъЙЬЪ';                                      // never begin a carried-over part
+  var RA = RV + RC + RZ;
+  var RULES = [
+    new RegExp('([' + RZ + '])([' + RA + '][' + RA + '])', 'g'),                        // й/ь/ъ - хх
+    new RegExp('([' + RV + '])([' + RV + '][' + RA + '])', 'g'),                        // г-гх
+    new RegExp('([' + RV + '][' + RC + '])([' + RC + '][' + RV + '])', 'g'),            // гс-сг
+    new RegExp('([' + RC + '][' + RV + '])([' + RC + '][' + RV + '])', 'g'),            // сг-сг
+    new RegExp('([' + RV + '][' + RC + '])([' + RC + '][' + RC + '][' + RV + '])', 'g'),// гс-ссг
+    new RegExp('([' + RV + '][' + RC + '][' + RC + '])([' + RC + '][' + RC + '][' + RV + '])', 'g') // гсс-ссг
+  ];
+  function hyphenWord(w) {
+    if (w.length < 6 || /^[А-ЯЁ]+$/.test(w)) return w;   // short words and abbreviations stay whole
+    for (var i = 0; i < RULES.length; i++) {
+      w = w.replace(RULES[i], '$1' + SHY + '$2');
+      w = w.replace(RULES[i], '$1' + SHY + '$2');        // 2nd pass: /g skips overlapping matches
+    }
+    return w;
+  }
+  function hyphenate() {
+    var root = el();
+    var walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+    var nodes = [], n;
+    while ((n = walk.nextNode())) {
+      var p = n.parentElement, skip = false;
+      while (p && p !== root) {
+        var t = p.tagName;
+        if (t === 'PRE' || t === 'CODE' || t === 'SCRIPT' || t === 'STYLE' || p.id === 'title') { skip = true; break; }
+        p = p.parentElement;
+      }
+      if (!skip && /[а-яёА-ЯЁ]{6,}/.test(n.nodeValue)) nodes.push(n);
+    }
+    for (var i = 0; i < nodes.length; i++)
+      nodes[i].nodeValue = nodes[i].nodeValue.replace(/[а-яёА-ЯЁ]{6,}/g, hyphenWord);
+    // Russian-dominant blocks get book-style justification; Latin blocks stay ragged-left
+    // (explicit 'left' so they don't inherit justify from a justified container).
+    var blocks = root.querySelectorAll('p, li, blockquote, div');
+    for (var j = 0; j < blocks.length; j++) {
+      var b = blocks[j];
+      if (b.id === 'title' || b.id === 'meta') continue;
+      var txt = b.textContent || '';
+      var cyr = (txt.match(/[а-яё]/gi) || []).length;
+      var lat = (txt.match(/[a-z]/gi) || []).length;
+      if (cyr > lat) b.style.textAlign = 'justify';
+      else if (lat > 0) b.style.textAlign = 'left';
+    }
+  }
+  // ------------------------------------------------------------------------------
   function stride() { return window.innerWidth; }
   function pages() { return Math.max(1, Math.ceil(el().scrollWidth / stride() - 0.02)); }
   function goTo(p) { el().scrollLeft = Math.round(p * stride()); }
@@ -433,7 +486,8 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
     var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
     try { s.modify('move','backward','word'); s.modify('extend','forward','word'); } catch(e) {}
   }
-  function selText() { return window.getSelection().toString(); }
+  // soft hyphens are layout-only: strip them from saved quotes
+  function selText() { return window.getSelection().toString().replace(new RegExp(SHY, 'g'), ''); }
   function clearSel() { var s = window.getSelection(); if (s) s.removeAllRanges(); }
   // arm a selection (handles appear) near the top of the visible column when the Quote button is pressed
   function selectStart() {
@@ -450,6 +504,7 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
   <div id="meta">$meta</div>
   $body
 </div>
+<script>hyphenate();</script>
 </body></html>
 """.trimIndent()
 }
