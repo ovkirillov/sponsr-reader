@@ -150,51 +150,46 @@ fun ReaderScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                navigationIcon = { com.sponsr.reader.ui.BackButton(onBackClick) },
-                // The "Чтение" title is replaced by the reader menu icons.
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Цитата: 1st tap arms text selection (native handles), 2nd tap saves.
-                        IconButton(
-                            onClick = {
-                                if (!selectionMode) {
-                                    selectionMode = true
-                                    webView?.evaluateJavascript("selectStart()", null)
-                                } else {
-                                    webView?.evaluateJavascript("selText()") { raw ->
-                                        val t = raw?.trim('"')?.replace("\\n", " ")?.replace("\\\"", "\"")?.trim()
-                                        if (!t.isNullOrBlank()) onAddQuote(fractionNow(), t)
-                                        exitSelection()
-                                    }
-                                }
-                            },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Text("❝", fontSize = 20.sp,
-                                color = if (selectionMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            // Custom bar spanning the full width so controls spread across the wide e-ink
+            // panel evenly (SpaceBetween) instead of clustering in the left-aligned title slot.
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    com.sponsr.reader.ui.BackButton(onBackClick)
+                    // Цитата: 1st tap arms text selection (native handles), 2nd tap saves.
+                    BarIcon(active = selectionMode, onClick = {
+                        if (!selectionMode) {
+                            selectionMode = true
+                            webView?.evaluateJavascript("selectStart()", null)
+                        } else {
+                            webView?.evaluateJavascript("selText()") { raw ->
+                                val t = raw?.trim('"')?.replace("\\n", " ")?.replace("\\\"", "\"")?.trim()
+                                if (!t.isNullOrBlank()) onAddQuote(fractionNow(), t)
+                                exitSelection()
+                            }
                         }
-                        // Закладка
-                        IconButton(onClick = { onAddBookmark(currentPage, fractionNow()) }, modifier = Modifier.size(40.dp)) {
-                            Text("🔖", fontSize = 18.sp)
-                        }
-                        IconButton(onClick = { applyFont(fontPct + 10) }, modifier = Modifier.size(40.dp)) { Text("А+", fontSize = 15.sp) }
-                        IconButton(onClick = { applyFont(fontPct - 10) }, modifier = Modifier.size(40.dp)) { Text("А−", fontSize = 15.sp) }
-                        // Тема
-                        IconButton(onClick = { applyDark(!dark) }, modifier = Modifier.size(40.dp)) { Text("💡", fontSize = 18.sp) }
-                        // Выйти и оставить непрочитанным
-                        IconButton(onClick = onCloseUnread, modifier = Modifier.size(40.dp)) { StruckEye(MaterialTheme.colorScheme.onSurface) }
+                    }) {
+                        Text("❝", fontSize = 20.sp,
+                            color = if (selectionMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                     }
-                },
-                actions = {
+                    BarIcon(onClick = { onAddBookmark(currentPage, fractionNow()) }) { Text("🔖", fontSize = 18.sp) }
+                    BarIcon(onClick = { applyFont(fontPct + 10) }) { Text("А+", fontSize = 15.sp) }
+                    BarIcon(onClick = { applyFont(fontPct - 10) }) { Text("А−", fontSize = 15.sp) }
+                    BarIcon(onClick = { applyDark(!dark) }) { Text("💡", fontSize = 18.sp) }
+                    BarIcon(onClick = onCloseUnread) { StruckEye(MaterialTheme.colorScheme.onSurface) }
                     Text(
                         "${currentPage + 1}/$totalPages",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 12.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            )
+            }
         }
     ) { padding ->
         Box(
@@ -318,6 +313,20 @@ private fun StruckEye(color: Color) {
             end = androidx.compose.ui.geometry.Offset(w * 0.88f, h * 0.12f),
             strokeWidth = w * 0.09f
         )
+    }
+}
+
+/** Reader top-bar control: a rounded, outlined square so each button reads as distinct on e-ink. */
+@Composable
+private fun BarIcon(onClick: () -> Unit, active: Boolean = false, content: @Composable () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+        color = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.size(44.dp)
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
     }
 }
 
