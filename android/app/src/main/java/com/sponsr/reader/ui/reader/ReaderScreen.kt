@@ -63,11 +63,6 @@ fun ReaderScreen(
     fun fractionNow() = if (totalPages > 0) currentPage.toFloat() / totalPages else 0f
     // Guards the saved page: don't persist (or let reflow re-restore) until the user turns a page.
     var userTurned by remember { mutableStateOf(false) }
-    // A one-page article can never be "turned", so it would never be marked read: mark it on
-    // exit instead. pagesKnown keeps a failed/blank load (totalPages still at its default 1)
-    // from counting; closedUnread keeps the "close & mark unread" button from being undone.
-    var pagesKnown by remember { mutableStateOf(false) }
-    var closedUnread by remember { mutableStateOf(false) }
     var fontPct by remember { mutableStateOf(initialFontPct) }
     var dark by remember { mutableStateOf(initialDark) }
     var selectionMode by remember { mutableStateOf(false) }
@@ -98,16 +93,6 @@ fun ReaderScreen(
         val page = parts?.getOrNull(0)?.toIntOrNull()?.coerceIn(0, total - 1) ?: 0
         totalPages = total
         currentPage = page
-        pagesKnown = true
-    }
-
-    // Leaving the reader: a fully-visible single-page article counts as read.
-    DisposableEffect(Unit) {
-        onDispose {
-            if (!closedUnread && !userTurned && pagesKnown && totalPages == 1) {
-                onProgressChange(0f, 0, 1)
-            }
-        }
     }
 
     fun applyFont(p: Int) {
@@ -146,6 +131,12 @@ fun ReaderScreen(
                 currentPage = target
                 goToPage(target)
                 onProgressChange(target.toFloat() / total, target, total)
+            } else if (delta > 0) {
+                // "Next" tapped on the last page: nowhere to turn, so the tap is the reader
+                // saying they finished. Records 100% — and it is the only way a single-page
+                // article (which can never be turned at all) is ever marked read.
+                userTurned = true
+                onProgressChange(currentPage.toFloat() / total, currentPage, total)
             }
         }
     }
@@ -197,9 +188,7 @@ fun ReaderScreen(
                     BarIcon(onClick = { applyFont(fontPct + 10) }) { Text("А+", fontSize = 15.sp) }
                     BarIcon(onClick = { applyFont(fontPct - 10) }) { Text("А−", fontSize = 15.sp) }
                     BarIcon(onClick = { applyDark(!dark) }) { Text("💡", fontSize = 18.sp) }
-                    BarIcon(onClick = { closedUnread = true; onCloseUnread() }) {
-                        StruckEye(MaterialTheme.colorScheme.onSurface)
-                    }
+                    BarIcon(onClick = onCloseUnread) { StruckEye(MaterialTheme.colorScheme.onSurface) }
                     Text(
                         "${currentPage + 1}/$totalPages",
                         style = MaterialTheme.typography.bodyMedium,
