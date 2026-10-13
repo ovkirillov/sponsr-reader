@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
         val bookmarks by vm.bookmarks.collectAsState()
         val isLoggedIn by vm.isLoggedIn.collectAsState()
         val syncStatus by vm.syncStatus.collectAsState()
+        val syncState by vm.syncState.collectAsState()
         val autoDownloads by vm.autoDownloads.collectAsState()
         val navHints by vm.navHints.collectAsState()
         val dbNotice by vm.dbNotice.collectAsState()
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
                     newAuthors = authors.size,
                     recentlyRead = recentItems,
                     syncStatus = listOf(dbNotice, syncStatus).filter { it.isNotEmpty() }.joinToString("\n"),
+                    syncState = syncState,
                     isLoggedIn = isLoggedIn,
                     onArticleClick = { navController.navigate("reader/$it") },
                     onArticlesClick = { navController.navigate("articles") },

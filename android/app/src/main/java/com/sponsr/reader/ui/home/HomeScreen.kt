@@ -8,11 +8,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sponsr.reader.ui.LocalStrings
+import com.sponsr.reader.viewmodel.SyncState
+
+/** Readable on both the LCD and the Kaleido e-ink panel, where thin bright greens wash out. */
+private val SyncOkGreen = Color(0xFF2E7D32)
 
 /** One "Recently read" entry. */
 data class RecentItem(val id: String, val title: String, val author: String, val date: String)
@@ -26,6 +31,7 @@ fun HomeScreen(
     newAuthors: Int,
     recentlyRead: List<RecentItem>,
     syncStatus: String,
+    syncState: SyncState,
     isLoggedIn: Boolean,
     onArticleClick: (String) -> Unit,
     onArticlesClick: () -> Unit,
@@ -93,7 +99,19 @@ fun HomeScreen(
                         leadingIconContentColor = MaterialTheme.colorScheme.error
                     )
                 )
-                AssistChip(onClick = onSyncClick, label = { Text(s.syncNow) }, leadingIcon = { Text("↻", fontSize = 12.sp) })
+                // The icon doubles as the status of the last sync: spinner glyph while it
+                // runs, green tick once it finished, red cross if it failed.
+                AssistChip(
+                    onClick = onSyncClick,
+                    label = { Text(s.syncNow) },
+                    leadingIcon = {
+                        when (syncState) {
+                            SyncState.DONE -> Text("✓", fontSize = 12.sp, color = SyncOkGreen)
+                            SyncState.FAILED -> Text("✗", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                            else -> Text("↻", fontSize = 12.sp)
+                        }
+                    }
+                )
             }
 
             if (syncStatus.isNotEmpty()) {

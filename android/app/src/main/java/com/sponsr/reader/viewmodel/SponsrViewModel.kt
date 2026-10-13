@@ -121,6 +121,19 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         .map { infos -> infos.firstOrNull()?.let { describeSync(it) } ?: "" }
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
+    /** Outcome of the latest manual sync, for the Sync button's status icon. */
+    val syncState: StateFlow<SyncState> = workManager
+        .getWorkInfosForUniqueWorkFlow(SponsrSyncWorker.WORK_NAME)
+        .map { infos ->
+            when (infos.firstOrNull()?.state) {
+                null -> SyncState.IDLE
+                WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED, WorkInfo.State.RUNNING -> SyncState.RUNNING
+                WorkInfo.State.SUCCEEDED -> SyncState.DONE
+                WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> SyncState.FAILED
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SyncState.IDLE)
+
     private val _dbNotice = MutableStateFlow("")
     val dbNotice: StateFlow<String> = _dbNotice.asStateFlow()
 
@@ -395,12 +408,20 @@ class SponsrViewModel(application: Application) : AndroidViewModel(application) 
         java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
             .format(java.util.Date())
 
+    /**
+     * Drop every article published before [cutoffDate] EXCEPT the ones carrying a bookmark
+     * or a quote — those are the user's own work and outlive a cleanup. Bookmarks and
+     * progress of the deleted articles go with them through the FK cascade, so neither
+     * table is swept by its own timestamp (that used to delete bookmarks of surviving
+     * articles).
+     */
     fun cleanupOlderThan(cutoffDate: String) {
         viewModelScope.launch {
-            articleDao.deleteOlderThan(cutoffDate)
-            bookmarkDao.deleteOlderThan(cutoffDate)
-            progressDao.deleteOlderThan(cutoffDate)
+            articleDao.deleteOlderThanKeepingMarked(cutoffDate)
             loadAll()
         }
     }
 }
+
+/** Sync lifecycle as the UI needs it: spinner while working, tick when it finished. */
+enum class SyncState { IDLE, RUNNING, DONE, FAILED }

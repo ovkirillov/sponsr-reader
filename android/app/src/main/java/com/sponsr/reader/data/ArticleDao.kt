@@ -39,6 +39,18 @@ interface ArticleDao {
     @Query("DELETE FROM articles WHERE capturedAt < :cutoffDate")
     suspend fun deleteOlderThan(cutoffDate: String)
 
+    /**
+     * Cleanup delete. The cutoff is compared against the article's OWN date (the one the
+     * list shows) rather than capturedAt, so a freshly synced back-catalogue is still old.
+     * Articles referenced by a bookmark or a quote are never touched.
+     */
+    @Query(
+        """DELETE FROM articles
+           WHERE substr(COALESCE(publishedAt, capturedAt), 1, 10) < :cutoffDate
+             AND id NOT IN (SELECT articleId FROM bookmarks)"""
+    )
+    suspend fun deleteOlderThanKeepingMarked(cutoffDate: String)
+
     @Query("SELECT COUNT(*) FROM articles WHERE isRemovedLocally = 0")
     suspend fun countLocal(): Int
 }

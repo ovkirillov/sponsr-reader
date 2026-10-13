@@ -237,7 +237,7 @@ fun ReaderScreen(
                                 }
                             }
                         }
-                        loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, publishedDate, articleHtml, initialFontPct, initialDark), "text/html", "UTF-8", null)
+                        loadDataWithBaseURL(baseUrl, wrapHtml(articleTitle, articleAuthor, publishedDate, articleHtml, initialFontPct, initialDark, s.needNetwork), "text/html", "UTF-8", null)
                     }
                 },
                 modifier = Modifier.fillMaxSize()
@@ -358,7 +358,7 @@ private fun displayDate(raw: String?): String {
     return "$day.$mo.$y"
 }
 
-private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body: String, fontPct: Int, dark: Boolean): String {
+private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body: String, fontPct: Int, dark: Boolean, offlineLabel: String): String {
     val title = escapeHtml(rawTitle)
     val author = escapeHtml(rawAuthor)
     val date = displayDate(rawDate)
@@ -366,10 +366,13 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
         append(author)
         if (date.isNotEmpty()) append("<br><span id=\"date\">$date</span>")
     }
+    val offlineJs = offlineLabel.replace("\\", "").replace("\"", "")
     val basePx = 17.0 * fontPct / 100.0     // A+/A- scale the 17px base
     val bg = if (dark) "#111111" else "#FFFDF7"
     val fg = if (dark) "#E6E4DE" else "#242119"
     val metaFg = if (dark) "#9a968d" else "#6d675c"
+    val phFg = if (dark) "#8d8880" else "#8a857b"
+    val phBorder = if (dark) "#4a4740" else "#c7c2b7"
     return """
 <!DOCTYPE html>
 <html><head>
@@ -394,6 +397,14 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
     #content { column-width: calc(50vw - 28px); }
   }
   img { max-width: 100%; height: auto; break-inside: avoid; }
+  /* stands in for an image that is not in the local package yet */
+  .img-offline {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; min-height: 84px; margin: 0.5em 0; padding: 0.6em;
+    box-sizing: border-box; break-inside: avoid;
+    border: 1px dashed $phBorder; border-radius: 8px;
+    color: $phFg; font-size: 0.82em; text-align: center;
+  }
   h1, h2, h3 { line-height: 1.2; break-after: avoid; }
   p { margin: 0 0 0.6em; }
   blockquote { margin: 0.6em 0 0.6em 1em; padding-left: 0.8em; border-left: 3px solid #7257D8; }
@@ -495,6 +506,28 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
   // soft hyphens are layout-only: strip them from saved quotes
   function selText() { return window.getSelection().toString().replace(new RegExp(SHY, 'g'), ''); }
   function clearSel() { var s = window.getSelection(); if (s) s.removeAllRanges(); }
+  // Images are referenced straight from media.sponsr.ru and are not packaged for offline
+  // use, so without a connection they fail to load. Swap each failed one for a labelled
+  // box instead of the browser's broken-image glyph. Runs before hyphenate()/pagination
+  // so the page count already accounts for the placeholders.
+  var OFFLINE_LABEL = 'Need network';
+  function imgOffline(img) {
+    if (!img || !img.parentNode || img.getAttribute('data-off') === '1') return;
+    img.setAttribute('data-off', '1');
+    var box = document.createElement('span');
+    box.className = 'img-offline';
+    box.textContent = OFFLINE_LABEL;
+    img.parentNode.replaceChild(box, img);
+  }
+  function watchImages() {
+    var imgs = document.getElementsByTagName('img');
+    for (var i = imgs.length - 1; i >= 0; i--) {
+      var im = imgs[i];
+      im.onerror = function () { imgOffline(this); };
+      // already finished and empty => it failed before this script ran
+      if (im.complete && im.naturalWidth === 0) imgOffline(im);
+    }
+  }
   // arm a selection (handles appear) near the top of the visible column when the Quote button is pressed
   function selectStart() {
     var x = Math.round(window.innerWidth * 0.28);
@@ -510,7 +543,11 @@ private fun wrapHtml(rawTitle: String, rawAuthor: String, rawDate: String?, body
   <div id="meta">$meta</div>
   $body
 </div>
-<script>hyphenate();</script>
+<script>
+  OFFLINE_LABEL = "$offlineJs";
+  watchImages();
+  hyphenate();
+</script>
 </body></html>
 """.trimIndent()
 }

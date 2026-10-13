@@ -59,7 +59,9 @@ data class Strings(
     // reader quote/selection
     val quote: String, val quoteSaved: String, val selectMode: String, val selectFirst: String,
     // bookmark/quote management
-    val share: String, val select: String, val merge: String, val diffAuthors: String
+    val share: String, val select: String, val merge: String, val diffAuthors: String,
+    // reader: image that could not be fetched
+    val needNetwork: String
 )
 
 val enStrings = Strings(
@@ -97,7 +99,7 @@ val enStrings = Strings(
     confirmDeletion = "Confirm deletion",
     syncSinceTitle = { d -> "Sync since $d" },
     syncSinceText = { a, d -> "Import articles from $a on or after $d?" },
-    cleanupText = { d -> "Remove all articles and bookmarks older than $d? This cannot be undone." },
+    cleanupText = { d -> "Remove all articles older than $d? Articles with bookmarks or quotes are kept. This cannot be undone." },
     bookmarksTitle = "Bookmarks", searchBookmarks = "Search bookmark text, note, date",
     filterHighlights = "Highlights", filterBookmarks = "Bookmarks", filterNotes = "Notes",
     removeBookmarkTitle = "Remove bookmark", removeBookmarkText = "Delete this bookmark/highlight? This cannot be undone.",
@@ -112,7 +114,8 @@ val enStrings = Strings(
     markUnread = "new",
     quote = "Quote", quoteSaved = "Quote saved",
     selectMode = "Selecting", selectFirst = "Select text first",
-    share = "Share", select = "Select", merge = "Merge", diffAuthors = "Quotes must be from the same author"
+    share = "Share", select = "Select", merge = "Merge", diffAuthors = "Quotes must be from the same author",
+    needNetwork = "Network needed"
 )
 
 val ruStrings = Strings(
@@ -150,7 +153,7 @@ val ruStrings = Strings(
     confirmDeletion = "Подтвердите удаление",
     syncSinceTitle = { d -> "Синхронизация с $d" },
     syncSinceText = { a, d -> "Загрузить статьи от «$a» не раньше $d?" },
-    cleanupText = { d -> "Удалить все статьи и закладки старше $d? Это действие необратимо." },
+    cleanupText = { d -> "Удалить все статьи старше $d? Статьи с закладками и цитатами сохранятся. Это действие необратимо." },
     bookmarksTitle = "Закладки", searchBookmarks = "Поиск по тексту, заметке, дате",
     filterHighlights = "Цитаты", filterBookmarks = "Закладки", filterNotes = "Заметки",
     removeBookmarkTitle = "Удалить закладку", removeBookmarkText = "Удалить эту закладку/цитату? Это действие необратимо.",
@@ -165,7 +168,8 @@ val ruStrings = Strings(
     markUnread = "новое",
     quote = "Цитата", quoteSaved = "Цитата сохранена",
     selectMode = "Выделение", selectFirst = "Сначала выделите текст",
-    share = "Поделиться", select = "Выбрать", merge = "Слить", diffAuthors = "Цитаты должны быть одного автора"
+    share = "Поделиться", select = "Выбрать", merge = "Слить", diffAuthors = "Цитаты должны быть одного автора",
+    needNetwork = "Нужна сеть"
 )
 
 /** Current UI string table. Default English; MainActivity overrides from the language pref. */
